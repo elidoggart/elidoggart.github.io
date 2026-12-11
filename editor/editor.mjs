@@ -222,7 +222,9 @@ async function saveLocked(auto=false){
   try{for(const copy of recovery?.list()||[])if(JSON.stringify(copy.value.portfolio)===saved)recovery.discard(copy);}catch{}
   const missing=missingDraftAssets(snapshot,baseline,images);
   if(errors.length&&!operation&&!auto){if(functional)revealError(errors[0]);if(studio){revealError(errors[0]);}else if(visual){fieldSelection=canvas.recordForPath(errors[0].path)||canvas.selection();form();valid();$('#fields').hidden=false;$('#fields').querySelector('[aria-invalid=true]')?.focus();}}
-  status(errors.length?'Draft saved in this browser, including unfinished edits. Before publishing: '+describeError(errors[0],snapshot,friendly):unfinished?'Draft saved in this browser, including unfinished items. Fill in their names and summaries before publishing.':'Draft saved in this browser. Nothing has been published.');
+  // Autosave updates the header without replacing a pending sign-in or error message.
+  if(auto){updateSaveState();checkpoint();}
+  else status(errors.length?'Draft saved in this browser, including unfinished edits. Before publishing: '+describeError(errors[0],snapshot,friendly):unfinished?'Draft saved in this browser, including unfinished items. Fill in their names and summaries before publishing.':'Draft saved in this browser. Nothing has been published.');
   if(missing.length){status('Your text is saved in this browser, but '+missing.length+' uploaded file(s) are missing. Upload them again or use Load saved version to recover them from GitHub.',true);return true;}if(unfinished||errors.length)return true;
   return true;
  }catch(e){status(e?.name==='QuotaExceededError'||e?.name==='SecurityError'?storageMessage():e.message||storageMessage(),true);}

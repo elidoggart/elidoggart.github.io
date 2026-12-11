@@ -47,6 +47,7 @@ test('closing the sign-in popup leaves a recoverable local draft',async({page,co
  // Exercise closing a visible sign-in page without racing initial navigation and the automation target's creation.
  await expect(popup.getByText('Mock sign-in cancellation',{exact:true})).toBeVisible();
  await popup.close();expect(popup.isClosed()).toBe(true);
+ await expect(page.locator('#draft-state')).toHaveText('Saved locally');
  await expect(page.locator('#status')).toContainText('cancelled');await expect(page.locator('#signin')).toBeEnabled();
  await page.getByRole('button',{name:'Save draft',exact:true}).click();await expect(page.locator('#status')).toContainText('Draft saved in this browser');
  await page.reload();await page.getByRole('button',{name:'Site & contact',exact:true}).click();await expect(page.getByRole('textbox',{name:'Name',exact:true})).toHaveValue('Recoverable draft');
