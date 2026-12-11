@@ -9,6 +9,19 @@ concurrency:
   group: content-validation-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 jobs:
+  scope:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    outputs:
+      text_only: ${{ steps.compare.outputs.text_only }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - id: compare
+        run: node scripts/publication-scope.mjs
+
   checks:
     timeout-minutes: 15
     runs-on: ubuntu-24.04
@@ -45,6 +58,7 @@ jobs:
       - run: npm run build
 
   browser:
+    needs: scope
     # Two shards per engine shorten publication waits. Every runner has its own
     # fixture server and artifacts; tests within a shard remain serial.
     timeout-minutes: 10
@@ -59,7 +73,7 @@ jobs:
       fail-fast: false
       matrix:
         browser: [chromium, webkit]
-        shard: [1, 2]
+        shard: ${{ fromJSON(needs.scope.outputs.text_only == 'true' && '[1]' || '[1,2]') }}
     env:
       TEST_BROWSER: ${{ matrix.browser }}
     steps:
@@ -71,7 +85,12 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci --ignore-scripts
-      - run: npm run test:browser -- --shard=${{ matrix.shard }}/2
+      - name: Check the edited portfolio at desktop and mobile widths
+        if: needs.scope.outputs.text_only == 'true'
+        run: npm run test:browser -- tests/browser/frontend-review.spec.mjs
+      - name: Test the full website, editor, tools and arcade
+        if: needs.scope.outputs.text_only != 'true'
+        run: npm run test:browser -- --shard=${{ matrix.shard }}/2
       - name: Keep failed UI test diagnostics
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

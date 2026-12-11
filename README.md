@@ -31,7 +31,7 @@ TEST_BROWSER=webkit npm run test:browser
 
 Run browser engines sequentially. Tests start their own read-only fixture server on port 4175. Their fixed portfolio is built into `.local/browser-dist/`, separate from the actual `dist/` deployment. Renaming your real headings or removing an entry must not break tests that exercise the editor with example content. Actual content and assets are still validated on every change.
 
-Every pull request runs unit tests, content/asset validation, the production build, and both browser suites automatically. Each browser suite is split across two isolated CI runners to reduce publication waits. The single required `validate` result succeeds only after all of these checks pass, including for changes published through the editor.
+Every pull request runs unit tests, content/asset validation, the production build, and both browser suites automatically. Edits limited to existing portfolio text run the actual portfolio tests at mobile and desktop sizes in Chromium and WebKit. All other changes, manual runs and uncertain comparisons run the complete browser suites on two runners per engine. The single required `validate` result succeeds only after all of these checks pass, including for changes published through the editor.
 
 For a manual audit, run **Validate portfolio content** from GitHub Actions. **Deploy validated portfolio** rebuilds and deploys `main`; browser audits use the validation workflow so there is only one maintained browser setup.
 
