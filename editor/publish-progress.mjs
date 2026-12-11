@@ -27,7 +27,7 @@ export function createPublishProgress({anchor,checkDeployment,interval=10000,max
  return {
   note(heading,detail){show(0,heading,detail);},
   cancel(){panel.hidden=true;},
-  review(){stop();pending=null;failed=false;remember();show(0,'Checking your draft…','GitHub is checking your saved draft and testing the editor. This can take a few minutes. Checking automatically; no need to click Publish again.');},
+  review(){stop();pending=null;failed=false;remember();show(0,'Checking your draft…','GitHub is checking the draft and testing the website. This screen updates automatically.');},
   ready(){show(1,'Ready to publish','Your draft passed validation. Click Publish now in the confirmation window to update your website.');},
   merging(){show(1,'Publishing your draft…','Sending the reviewed draft to GitHub. Please wait; do not click Publish again.');},
   error(detail){show(0,'Publication could not continue',detail,true);},

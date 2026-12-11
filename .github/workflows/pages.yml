@@ -16,13 +16,21 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 2
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '22'
           cache: npm
       - run: npm ci --ignore-scripts
       - run: npm run validate
-      - run: npm test
+      - id: compare
+        run: node scripts/publication-scope.mjs
+      - name: Recheck the portfolio before deploying a text edit
+        if: steps.compare.outputs.text_only == 'true'
+        run: node --test tests/content.test.mjs tests/publication-scope.test.mjs
+      - name: Recheck the complete website
+        if: steps.compare.outputs.text_only != 'true'
+        run: npm test
       - run: npm run build
         env:
           CONTACT_UPLOAD_ENDPOINT: ${{ vars.CONTACT_UPLOAD_ENDPOINT }}

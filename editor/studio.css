@@ -202,3 +202,10 @@
  .studio .link-dialog{padding:18px}
  .studio .link-actions button{padding:6px 9px;min-height:38px}
 }
+
+#draft-warning{display:flex;align-items:center;justify-content:center;gap:12px;flex:none;background:#fff9ea;color:#674914;padding:7px 14px;font-size:13px}
+#draft-warning button{flex:none}
+.studio .draft-review{width:min(475px,94vw);max-height:85dvh;padding:22px 24px;color:var(--ink);line-height:1.5;overflow-wrap:anywhere}
+.draft-review h2{margin:0 0 10px;font-size:19px}
+.draft-review p{margin:8px 0}
+.review-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}

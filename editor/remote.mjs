@@ -90,15 +90,21 @@ export function createRemote(config,{apiFactory,fetcher=fetch,now=()=>Date.now()
    assertValid(data);const raw=JSON.stringify({portfolio:data},null,2)+'\n';if(new TextEncoder().encode(raw).length>2_000_000)throw Error('Content must be smaller than 2 MB when saved. Shorten long text or remove unused items.');if(!publishedHead)throw Error('Load or reconcile GitHub content before saving a remote draft.');
    const current=await findDraft();if((current?.head||null)!==expectedHead)throw Error('The GitHub draft changed in another session. Export your copy, then load the GitHub draft.');
    const main=await request(repo+'/branches/'+config.branch);if(main.commit.sha!==publishedHead)throw Error('Published content changed. Export your local copy and reload before saving.');
-   const assets=[];const knownMedia=new Set(JSON.parse(publishedData).media.map(m=>m.src));
-   for(const m of data.media){if(!images.has(m.src)){if(!knownMedia.has(m.src)&&!current?.data.media.some(x=>x.src===m.src))throw Error('Missing uploaded image: '+m.src);continue;}
+   const assets=[];
+   // An update builds on the current draft tree or main for a new PR.
+   // Validate supplied blobs as usual but send only files absent from that tree.
+   const published=JSON.parse(publishedData),parent=current?.data||published;
+   const existingImages=new Set(parent.media.map(m=>m.src));
+   const existingDocuments=new Set(documentPaths(parent));
+   const knownMedia=new Set([...existingImages,...published.media.map(m=>m.src)]);
+   for(const m of data.media){if(!images.has(m.src)){if(!knownMedia.has(m.src))throw Error('Missing uploaded image: '+m.src);continue;}
     const blob=images.get(m.src),bytes=new Uint8Array(await blob.arrayBuffer());const hash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(x=>x.toString(16).padStart(2,'0')).join('').slice(0,20);
     if(bytes.length>2_000_000||!matchesImageUpload(m.src,bytes,hash))throw Error('Only optimized, hash-verified WebP or PNG uploads are accepted.');
-    assets.push({path:m.src,toBase64:async()=>base64(bytes)});
+    if(!existingImages.has(m.src))assets.push({path:m.src,toBase64:async()=>base64(bytes)});
    }
-   const knownDocuments=new Set([...documentPaths(JSON.parse(publishedData)),...(current?documentPaths(current.data):[])]);
+   const knownDocuments=new Set([...existingDocuments,...documentPaths(published)]);
    for(const src of documentPaths(data)){
-    if(images.has(src)){const blob=images.get(src);await verifyResume(src,blob);const bytes=new Uint8Array(await blob.arrayBuffer());assets.push({path:src,toBase64:async()=>base64(bytes)});}
+    if(images.has(src)){const blob=images.get(src);await verifyResume(src,blob);if(existingDocuments.has(src))continue;const bytes=new Uint8Array(await blob.arrayBuffer());assets.push({path:src,toBase64:async()=>base64(bytes)});}
     else if(!knownDocuments.has(src))throw Error('Missing uploaded PDF. Upload it or load the complete GitHub draft.');
    }
    const files=[{path:contentPath,slug:draftBranch.split('/').at(-1),raw}];
