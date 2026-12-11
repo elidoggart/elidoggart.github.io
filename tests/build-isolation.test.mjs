@@ -21,6 +21,9 @@ test('UI fixture builds cannot replace a separately edited deployment artifact',
   build();const before=digest('dist');
   assert.equal(JSON.parse(fs.readFileSync('dist/content/portfolio.json')).portfolio.site.name,'Build isolation review');
   assert.doesNotMatch(fs.readFileSync('dist/index.html','utf8'),/id="entry-nimbus"/);
+  assert.deepEqual(fs.readdirSync('dist/arcade').filter(f=>/^(still|doom)/.test(f)),[]);
+  assert.deepEqual(fs.readdirSync('dist/editor').filter(f=>f.endsWith('-host.html')),[]);
+  assert.doesNotMatch(fs.readFileSync('dist/arcade/index.html','utf8'),/still\.html|doom\.html/);
   build(['--browser-test']);
   assert.equal(digest('dist'),before,'UI tests must never overwrite the deployable website');
   assert.deepEqual(JSON.parse(fs.readFileSync('.local/browser-dist/content/portfolio.json')),fixture);

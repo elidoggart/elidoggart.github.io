@@ -9,9 +9,9 @@ const current=JSON.parse(fs.readFileSync('content/portfolio.json')).portfolio;
 const data=JSON.parse(fs.readFileSync('tests/fixtures/published-content.json')).portfolio;
 const changed=fn=>{const d=structuredClone(data);fn(d);return d;};
 test('the complete migrated content and every asset validate',async()=>{assert.deepEqual(validate(current),[]);await validateAssets(current,process.cwd());});
-test('render is deterministic and retains published content and structure apart from image scheduling',()=>{
- assert.equal(render(current),render(structuredClone(current)));// The two new navigation links are covered below; retain the frozen content comparison.
- const a=render(data).replace('<nav class="passion-links" aria-label="Explore"><a href="arcade/">Arcade</a><a href="tools/">Tools</a></nav>','');fs.mkdirSync('.local',{recursive:true});fs.writeFileSync('.local/generated.html',a);
+test('render is deterministic and matches the reviewed portfolio layout',()=>{
+ assert.equal(render(current),render(structuredClone(current)));
+ const a=render(data);fs.mkdirSync('.local',{recursive:true});fs.writeFileSync('.local/generated.html',a);
  execFileSync('python3',['tests/parity.py','tests/fixtures/published.html','.local/generated.html']);
 });
 test('IDs and explicit media refs survive renaming and reordering',()=>{
@@ -38,9 +38,19 @@ test('local MP4 resources render as controlled, accessible inline videos',()=>{
  assert.doesNotMatch(html,/<video[^>]*autoplay/);
 });
 
-test('Passions includes the arcade and tools navigation after its entries',()=>{
- const html=render(current);
+test('editable links follow page entries and accept changes to labels and destinations',()=>{
+ const d=JSON.parse(fs.readFileSync('tests/fixtures/editor-content.json')).portfolio;
+ const block=d.sections[3].blocks[0];
+ const html=render(d);
  const passions=html.slice(html.indexOf('id="view-passions"'),html.indexOf('id="view-contact"'));
- assert.match(passions,/<nav class="passion-links" aria-label="Explore"><a href="arcade\/">Arcade<\/a><a href="tools\/">Tools<\/a><\/nav>/);
- assert.ok(passions.lastIndexOf('</article>')<passions.indexOf('class="passion-links"'));
+ assert.match(passions,/<a data-text-link="0" href="arcade\/">Arcade<\/a> <a data-text-link="1" href="tools\/">Tools<\/a>/);
+ assert.ok(passions.lastIndexOf('</article>')<passions.indexOf('class="page-text"'));
+ block.text='Studio Tools';
+ block.inlineLinks[0].url='https://example.org/';
+ assert.ok(render(d).includes('href="https://example.org/">Studio</a>'));
+ block.inlineLinks[0].url='javascript:alert(1)';
+ assert.ok(validate(d).length);
+ block.inlineLinks[0].url='tools/';
+ block.inlineLinks[1].start=4;
+ assert.ok(validate(d).length);
 });

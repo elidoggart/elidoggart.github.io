@@ -2,7 +2,7 @@ import {test,expect} from '@playwright/test';
 
 test('Passions links to the tool menu and rewards keep arcade return controls',async({page})=>{
  await page.goto('/#passions');
- const links=page.getByRole('navigation',{name:'Explore',exact:true});
+ const links=page.locator('#view-passions .page-text');
  await expect(links.getByRole('link',{name:'Arcade'})).toHaveAttribute('href','arcade/');
  await links.getByRole('link',{name:'Tools'}).click();
  await expect(page).toHaveURL(/\/tools\/$/);

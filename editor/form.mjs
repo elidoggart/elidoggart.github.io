@@ -1,3 +1,4 @@
+import {adjustLinks,reindexLinks} from '../lib/text-links.mjs';
 import {schema,resolve,blank} from '../lib/schema.mjs';
 import {contentNames,fieldNames,uniqueID,itemName} from './friendly.mjs';
 const label=s=>s.replace(/([a-z])([A-Z])/g,'$1 $2').replace(/^./,c=>c.toUpperCase());
@@ -25,21 +26,23 @@ export function confirmRemoval(title,message='You can restore it with Undo befor
 }
 export function mountForm(container,{data,def,path='portfolio',onChange,referenceData=data,lockedIds=true,omit=[],friendly=false,labels={},renderField,newItem,arrayLabels={}}){
  container.replaceChildren();
- function field(value,d,p,set,key=''){
+ function field(value,d,p,set,key='',parent){
   d=resolve(d,value);
   const custom=renderField?.({value,def:d,path:p,key,set});if(custom)return custom;
   if(d.type==='object'){
    const group=element('div');
    for(const [k,sub] of Object.entries(d.properties)){
-    if(omit.includes(p+'.'+k)||k==='type'||k==='version'||(k==='id'&&(sub.enum||friendly))||(friendly&&['level','chapter','layout','lazy','style'].includes(k)))continue;
+    if(k==='inlineLinks'||omit.includes(p+'.'+k)||k==='type'||k==='version'||(k==='id'&&(sub.enum||friendly))||(friendly&&['level','chapter','layout','lazy','style'].includes(k)))continue;
     if(value.roles&&['role','date'].includes(k)&&referenceData.sections?.some(s=>s.id==='work'&&s.entries.includes(value)))continue;
     const sd=resolve(sub,value[k]);
     if(sd.type==='array'||sd.type==='object')group.append(element('h3',{class:'group-title',text:labels[k]||(friendly?fieldNames[k]:names[k])||label(k)}));
-    group.append(field(value[k],sub,p+'.'+k,v=>{value[k]=v;set(value);},k));
+    group.append(field(value[k],sub,p+'.'+k,v=>{adjustLinks(value,k,value[k],v);value[k]=v;set(value);},k,value));
    }
    return group;
   }
   if(d.type==='array'){
+   // Absent optional page blocks stay absent until the first item is added.
+   value??=[];
    const list=element('div',{class:'list','data-path':p}),fillItem=new WeakMap();
    const friendlyTitle=(item,i)=>itemName(item,i)||((key==='items'?'Bullet point ':'Item ')+(i+1));
    const refresh=()=>{
@@ -52,10 +55,10 @@ export function mountForm(container,{data,def,path='portfolio',onChange,referenc
      const fill=()=>{
       if(built)return;built=true;
       const controls=element('div',{class:'item-actions'});
-      const move=(to)=>{if(to<0||to>=value.length)return;[value[to],value[i]]=[value[i],value[to]];set(value);refresh();const moved=list.children[to];moved.open=true;moved.querySelector('summary').focus();};
+      const move=(to)=>{if(to<0||to>=value.length)return;if(key==='items')reindexLinks(parent,i,to);[value[to],value[i]]=[value[i],value[to]];set(value);refresh();const moved=list.children[to];moved.open=true;moved.querySelector('summary').focus();};
       const referenced=friendly&&p==='portfolio.resources'&&JSON.stringify(referenceData.sections).includes('"resource":'+JSON.stringify(item.id));
-      controls.append(element('button',{type:'button',text:'Move up','aria-label':'Move '+title+' up',disabled:i===0,onclick:()=>move(i-1)}),element('button',{type:'button',text:'Move down','aria-label':'Move '+title+' down',disabled:i===value.length-1,onclick:()=>move(i+1)}),element('button',{type:'button',text:'Remove','aria-label':'Remove '+title,disabled:friendly&&(value.length<=(d.minItems||0)||referenced),title:referenced?'Remove this link from the page before deleting it here.':undefined,onclick:async()=>{if(friendly&&!await confirmRemoval(title))return;value.splice(i,1);set(value);refresh();list.querySelector('summary,button')?.focus();}}));
-      const body=element('div',{class:'item-body'},controls,field(item,d.items,`${p}[${i}]`,v=>{value[i]=v;set(value);const summary=details.querySelector('summary');summary.textContent=friendly?friendlyTitle(v,i):typeof v==='string'?v:v.title||v.label||v.alt||v.id||v.type||'Item';},key==='items'?'text':key));
+      controls.append(element('button',{type:'button',text:'Move up','aria-label':'Move '+title+' up',disabled:i===0,onclick:()=>move(i-1)}),element('button',{type:'button',text:'Move down','aria-label':'Move '+title+' down',disabled:i===value.length-1,onclick:()=>move(i+1)}),element('button',{type:'button',text:'Remove','aria-label':'Remove '+title,disabled:friendly&&(value.length<=(d.minItems||0)||referenced),title:referenced?'Remove this link from the page before deleting it here.':undefined,onclick:async()=>{if(friendly&&!await confirmRemoval(title))return;if(key==='items')reindexLinks(parent,i,null);value.splice(i,1);set(value);refresh();list.querySelector('summary,button')?.focus();}}));
+      const body=element('div',{class:'item-body'},controls,field(item,d.items,`${p}[${i}]`,v=>{if(key==='items')adjustLinks(parent,'items['+i+']',value[i],v);value[i]=v;set(value);const summary=details.querySelector('summary');summary.textContent=friendly?friendlyTitle(v,i):typeof v==='string'?v:v.title||v.label||v.alt||v.id||v.type||'Item';},key==='items'?'text':key));
       if(referenced)body.append(element('p',{class:'help',text:'This link is used on the page. Remove it there before deleting it from this list.'}));
       details.append(body);
      };

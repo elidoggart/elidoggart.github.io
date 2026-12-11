@@ -29,3 +29,21 @@
 @view-transition{navigation:auto}.instrument{view-transition-name:portable-studio}@media(prefers-reduced-motion:no-preference){::view-transition-group(portable-studio){animation-duration:.45s}}@media(prefers-reduced-motion:reduce){::view-transition-group(*){animation:none}}
 
 .embedded-studio>.game-header,.embedded-studio>.game-footer{display:none}.embedded-studio main{margin:0 auto}
+
+.intro{align-items:center;flex-wrap:wrap;font:12px Arial;letter-spacing:0;color:#50564e;gap:10px}
+.quick-sound{display:flex;align-items:center;gap:12px;font:14px Arial;color:#232421}
+#quick-sound{font:14px Arial;min-height:40px;padding:8px 12px;border:1px solid #aab0a5;background:white;color:#232421}
+@media(min-width:700px) {
+ body:not(.show-mappings) .key.white:after{content:attr(data-mapping);position:absolute;bottom:18%;font:1.1cqw var(--arcade-mono);color:#71766e;pointer-events:none}
+}
+@media(max-width:650px) {
+ .helper-toggles button{min-height:44px;font:12px Arial}
+ .helper-toggles{gap:6px}
+ #key-map{display:grid;grid-template-columns:repeat(6,minmax(0,1fr))}
+ .map-key{height:48px;padding:0}
+ .map-key small{font-size:12px;color:#42443f}
+ .map-key b{font-size:10px}
+ .show-mappings .hardware-grid [data-mapping]:after{display:none}
+ .keyboard-guide summary{font:12px Arial}
+ .keyboard-guide summary span{font:11px Arial}
+}

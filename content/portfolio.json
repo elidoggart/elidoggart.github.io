@@ -17,7 +17,7 @@
     "sections": [
       {
         "id": "work",
-        "subtitle": "Professional experience",
+        "subtitle": "",
         "entries": [
           {
             "id": "nimbus",
@@ -2379,7 +2379,7 @@
       },
       {
         "id": "projects",
-        "subtitle": "Selected engineering and personal projects",
+        "subtitle": "",
         "entries": [
           {
             "id": "camper-van",
@@ -2853,6 +2853,17 @@
       {
         "id": "passions",
         "subtitle": "",
+        "blocks": [
+          {
+            "type": "text",
+            "style": "body",
+            "text": "Arcade Tools",
+            "inlineLinks": [
+              {"field": "text", "start": 0, "end": 6, "url": "arcade/", "newTab": false},
+              {"field": "text", "start": 7, "end": 12, "url": "tools/", "newTab": false}
+            ]
+          }
+        ],
         "entries": [
           {
             "id": "hiking",
@@ -3467,19 +3478,6 @@
                         "lazy": true
                       }
                     ]
-                  },
-                  {
-                    "type": "figure",
-                    "layout": "code",
-                    "image": {
-                      "media": "photo-42",
-                      "alt": "A Spotify code graphic from the archived photography page.",
-                      "caption": "Music code retained from the end of the original Digital Photography section.",
-                      "credit": "",
-                      "linked": false,
-                      "linkLabel": "",
-                      "lazy": true
-                    }
                   }
                 ]
               }
@@ -4382,12 +4380,6 @@
         "src": "assets/images/photo-41.webp",
         "width": 960,
         "height": 623
-      },
-      {
-        "id": "photo-42",
-        "src": "assets/images/photo-42.webp",
-        "width": 640,
-        "height": 153
       },
       {
         "id": "upload-4fa1301100205415a558",

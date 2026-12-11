@@ -32,23 +32,23 @@ test('one editor signs in, saves a public draft, explicitly publishes, checks de
   throw Error('Unexpected GitHub UI request '+method+' '+path);
  });
  await page.goto(editorPath);
- await page.getByRole('button',{name:'Site & contact',exact:true}).click();await page.getByRole('textbox',{name:'Name',exact:true}).fill('Remote UI draft');expect(original.site.name).toBe('Eli Doggart');expect(mergeCalls).toBe(0);
- await page.getByRole('button',{name:'Publish…',exact:true}).click();await expect(page.getByRole('dialog')).toContainText('Your changes are saved and checks have passed');expect(content.site.name).toBe('Remote UI draft');expect(mergeCalls).toBe(0);
+ await page.getByRole('button',{name:'Site & contact',exact:true}).click();await page.getByRole('textbox',{name:'Name',exact:true}).fill('Remote UI draft');await page.locator('.close-fields').click();expect(original.site.name).toBe('Eli Doggart');expect(mergeCalls).toBe(0);
+ await page.getByRole('button',{name:'Publish',exact:true}).click();await expect(page.getByRole('dialog')).toContainText('Your changes are saved and checks have passed');expect(content.site.name).toBe('Remote UI draft');expect(mergeCalls).toBe(0);
  await page.getByRole('button',{name:'Publish now',exact:true}).click();await expect(page.getByRole('region',{name:'Publication progress'})).toContainText('Updating your website');expect(mergeCalls).toBe(1);
- await page.getByRole('button',{name:'Sign out',exact:true}).click();await expect(page.locator('#mode-label')).toHaveText('Local draft mode');await page.getByRole('button',{name:'Publish…',exact:true}).click();await expect(page.getByRole('dialog')).not.toBeVisible();await expect(page.getByRole('region',{name:'Publication progress'})).toContainText('Updating your website');expect(mergeCalls).toBe(1);
+ await page.getByRole('button',{name:'Sign out',exact:true}).click();await expect(page.locator('#mode-label')).toHaveText('Local draft mode');await page.getByRole('button',{name:'Publish',exact:true}).click();await expect(page.getByRole('dialog')).not.toBeVisible();await expect(page.getByRole('region',{name:'Publication progress'})).toContainText('Updating your website');expect(mergeCalls).toBe(1);
  expect(writes.some(w=>w.path.endsWith('/main')||w.body?.force===true)).toBe(false);expect(await page.evaluate(()=>Object.values(localStorage).some(v=>v.includes('inert-ui-test-token')))).toBe(false);
 });
 
 test('closing the sign-in popup leaves a recoverable local draft',async({page,context})=>{
  await context.route('**/editor/publishing.json',r=>r.fulfill({json:{enabled:true,repository:'elidoggart/elidoggart.github.io',branch:'main',repositoryId:1412250381,allowedUserId:183743177,editorOrigin:'http://127.0.0.1:4175',authOrigin:'https://auth.example.test',requiredCheck:'validate'}}));
  await context.route('https://auth.example.test/auth',r=>r.fulfill({contentType:'text/html',body:'<p>Mock sign-in cancellation</p>'}));
- await page.goto(editorPath);await page.getByRole('button',{name:'Site & contact',exact:true}).click();await page.getByRole('textbox',{name:'Name',exact:true}).fill('Recoverable draft');
- const popupPromise=page.waitForEvent('popup');await page.getByRole('button',{name:'Sign in with GitHub',exact:true}).click();const popup=await popupPromise;
+ await page.goto(editorPath);await page.getByRole('button',{name:'Site & contact',exact:true}).click();await page.getByRole('textbox',{name:'Name',exact:true}).fill('Recoverable draft');await page.locator('.close-fields').click();
+ const popupPromise=page.waitForEvent('popup');await page.locator('#more').click();await page.getByRole('button',{name:'Sign in with GitHub',exact:true}).click();const popup=await popupPromise;
  // Exercise closing a visible sign-in page without racing initial navigation and the automation target's creation.
  await expect(popup.getByText('Mock sign-in cancellation',{exact:true})).toBeVisible();
  await popup.close();expect(popup.isClosed()).toBe(true);
- await expect(page.locator('#status')).toContainText('cancelled');await expect(page.getByRole('button',{name:'Sign in with GitHub',exact:true})).toBeEnabled();
- await page.getByRole('button',{name:'Save Draft',exact:true}).click();await expect(page.locator('#status')).toContainText('Draft saved in this browser');
+ await expect(page.locator('#status')).toContainText('cancelled');await expect(page.locator('#signin')).toBeEnabled();
+ await page.getByRole('button',{name:'Save draft',exact:true}).click();await expect(page.locator('#status')).toContainText('Draft saved in this browser');
  await page.reload();await page.getByRole('button',{name:'Site & contact',exact:true}).click();await expect(page.getByRole('textbox',{name:'Name',exact:true})).toHaveValue('Recoverable draft');
 });
 
