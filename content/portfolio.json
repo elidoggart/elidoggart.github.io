@@ -2384,7 +2384,7 @@
           {
             "id": "camper-van",
             "title": "Camper Van Build",
-            "intro": "Designed and fabricated a camper build for a Ram ProMaster including an off grid electrical system, plumbing, innovative bed and floor design.",
+            "intro": "Designed and fabricated a camper build for a Ram ProMaster including an off-grid electrical system, plumbing, innovative bed and floor design.",
             "divider": "",
             "role": "Home",
             "date": "2025–Present",
@@ -2859,8 +2859,20 @@
             "style": "body",
             "text": "Arcade Tools",
             "inlineLinks": [
-              {"field": "text", "start": 0, "end": 6, "url": "arcade/", "newTab": false},
-              {"field": "text", "start": 7, "end": 12, "url": "tools/", "newTab": false}
+              {
+                "field": "text",
+                "start": 0,
+                "end": 6,
+                "url": "arcade/",
+                "newTab": false
+              },
+              {
+                "field": "text",
+                "start": 7,
+                "end": 12,
+                "url": "tools/",
+                "newTab": false
+              }
             ]
           }
         ],
