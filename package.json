@@ -16,11 +16,12 @@
     "@playwright/test": "1.64.0",
     "decap-cms-backend-github": "3.8.3",
     "esbuild": "0.28.2",
+    "lucide-react": "1.31.0",
     "pdf-lib": "1.17.1",
-    "sharp": "0.35.5",
+    "pdfjs-dist": "6.5.438",
     "react": "19.2.6",
     "react-dom": "19.2.6",
-    "lucide-react": "1.31.0"
+    "sharp": "0.35.5"
   },
   "overrides": {
     "uuid": "11.1.1"

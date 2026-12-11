@@ -1,7 +1,7 @@
 import {test,expect} from '@playwright/test';
 
 test('phone section selector retains edits, updates preview, and follows validation errors',async({page})=>{
- await page.setViewportSize({width:390,height:844});await page.goto('/editor/');
+ await page.setViewportSize({width:390,height:844});await page.goto('/editor/forms-host.html');
  const select=page.getByRole('combobox',{name:'Edit section',exact:true});
  await expect(select).toBeVisible();await select.selectOption('site');
  const name=page.getByRole('textbox',{name:'Name',exact:true});await name.fill('Phone review');
@@ -23,7 +23,7 @@ test('resume layout and editor controls remain usable at narrow phone and laptop
   for(const hash of ['work/nimbus-internship','projects/mqp','skills','passions/film','contact']){
    await page.goto('/#'+hash);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`${hash} at ${width}`).toBe(true);
   }
-  await page.goto('/editor/');await expect(page.locator('#fields > h2')).toHaveText('Work');if([390,1440].includes(width))await page.screenshot({path:'.local/resume-editor-'+width+'.png'});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`editor at ${width}`).toBe(true);
+  await page.goto('/editor/forms-host.html');await expect(page.locator('#fields > h2')).toHaveText('Work');if([390,1440].includes(width))await page.screenshot({path:'.local/resume-editor-'+width+'.png'});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`editor at ${width}`).toBe(true);
   await page.getByRole('button',{name:'Download backup',exact:true}).scrollIntoViewIfNeeded();
   await expect(page.getByRole('button',{name:'Download backup',exact:true})).toBeInViewport();
  }

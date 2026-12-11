@@ -1,6 +1,9 @@
+import {shipArcadeFile} from './arcade-files.mjs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {copyResumeViewer} from './resume-viewer.mjs';
+import {imageVariants} from './image-variants.mjs';
 import {render} from '../lib/render.mjs';
 import {createContact} from '../lib/contact.mjs';
 import {assertValid,schema} from '../lib/schema.mjs';
@@ -21,10 +24,25 @@ const retiredResumes=new Set(['assets/documents/Eli-Doggart-Resume.pdf','assets/
 const currentDocuments=new Set(documentPaths(data));
 const publishAsset=source=>{const relative=path.relative(root,source).split(path.sep).join('/');return browserTest||!retiredResumes.has(relative)||currentDocuments.has(relative);};
 for(const f of ['assets','style.css','app.js','stats-client.mjs','contact-upload.mjs','contact-privacy.html','l','CNAME','.nojekyll','README.txt','accelerate.html','mott.html','nimbus.html','favicon-flow.svg','favicon-32.png','favicon.ico','apple-touch-icon.png','editor','lib','content'])await fs.cp(path.join(root,f),path.join(output,f),{recursive:true,filter:publishAsset});
-await fs.cp(path.join(root,'arcade'),path.join(output,'arcade'),{recursive:true,filter:source=>!['tests','research','README.md'].includes(path.basename(source))});
+await fs.cp(path.join(root,'arcade'),path.join(output,'arcade'),{recursive:true,filter:shipArcadeFile});
+// Keep regression coverage for the shared form and canvas modules and the
+// archived game. These test hosts never go into the Pages artifact.
+if(browserTest){
+ for(const type of ['form','forms','visual']){
+  const file=type+'-host.html';
+  await fs.copyFile(path.join(root,'tests/fixtures',file),path.join(output,'editor',file));
+ }
+ for(const file of await fs.readdir(path.join(root,'arcade'))){
+  if(/^still[.-]/.test(file))await fs.copyFile(path.join(root,'arcade',file),path.join(output,'arcade',file));
+ }
+}
 await fs.cp(path.join(root,'tools'),path.join(output,'tools'),{recursive:true,filter:source=>!['tests','components','lib','main.jsx','README.md'].includes(path.basename(source))});
 await fs.writeFile(path.join(output,'content/portfolio.json'),raw);
-await fs.writeFile(path.join(output,'index.html'),render(data,{stats:true,uploadEndpoint:process.env.CONTACT_UPLOAD_ENDPOINT||''}));
+
+await copyResumeViewer(root,output);
+const variants = await imageVariants(data, output);
+const homepage=render(data,{variants,stats:true,uploadEndpoint:process.env.CONTACT_UPLOAD_ENDPOINT||''});
+await fs.writeFile(path.join(output,'index.html'),homepage);
 // Regenerate the contact whenever the published email or phone changes.
 const portrait=await fs.readFile(path.join(root,'assets/images/contact-portrait.jpg'));
 const [firstName,...lastName]=data.site.name.trim().split(/\s+/);

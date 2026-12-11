@@ -6,3 +6,33 @@ test('malformed files fail atomically; settings and notes survive roundtrip',()=
 
 test('switches, transpose and external routing roundtrip with old-file defaults',()=>{const old=parsePatch({version:1,cables:initialCables,notes:defaultNotes});assert.equal(old.route,'direct');assert.equal(old.switches['friends-mode'],false);const patch=parsePatch({...old,cables:[['op1.out','morph.in'],['morph.out','hendrik.in']],route:'rack',transpose:12,switches:{'friends-wave':true}});assert.deepEqual(parsePatch(JSON.parse(JSON.stringify(patch))),patch);assert.throws(()=>parsePatch({...old,switches:{'friends-mode':'yes'}}));assert.throws(()=>parsePatch({...old,route:'bad'}));});
 test('sequence rhythm validates and preserves a four-step phrase',()=>{const p=parsePatch({version:1,cables:initialCables,notes:defaultNotes,sequenceLength:4,stepLengths:[7,9,7,9,1,1,1,1,1,1]});assert.deepEqual(parsePatch(JSON.parse(JSON.stringify(p))),p);for(const sequenceLength of [0,11,NaN,1.5])assert.throws(()=>parsePatch({...p,sequenceLength}));assert.throws(()=>parsePatch({...p,stepLengths:[7,9]}));});
+
+import {soundPatch} from '../modular/player.js';
+import {RackEngine} from '../modular/engine.js';
+
+test('quick sounds are distinct playable patches and the original rack is recoverable',()=>{
+ const original=parsePatch({version:1,cables:initialCables,notes:defaultNotes});
+ assert.deepEqual(soundPatch('starter'),original);
+ const patches=['keys','pluck','glass','brass'].map(soundPatch);
+ assert.equal(new Set(patches.map(p=>JSON.stringify(p.values))).size,4);
+ for(const patch of patches){
+  assert.deepEqual(parsePatch(patch),patch);
+  assert.deepEqual(patch.cables,initialCables);
+  assert.ok(patch.values['hendrik.volume']>0);
+ }
+});
+
+test('rapid key taps retrigger a patched envelope without triggering an unpatched one',()=>{
+ let count=0;
+ const rack={
+  ctx:{currentTime:0},links:[{a:'touch.gate',b:'contour.gate'}],
+  pitch:{offset:{setValueAtTime(){}}},pressure:{offset:{setTargetAtTime(){}}},
+  meters:{'contour.gate':{high:false}},pulse(){},envelope(){count++}
+ };
+ for(const time of [0,.03,.055]){rack.ctx.currentTime=time;RackEngine.prototype.note.call(rack,2)}
+ assert.equal(count,3);
+ assert.equal(rack.meters['contour.gate'].high,true);
+ rack.links=[{a:'woggle.pulse',b:'contour.gate'}];
+ RackEngine.prototype.note.call(rack,0);
+ assert.equal(count,3);
+});

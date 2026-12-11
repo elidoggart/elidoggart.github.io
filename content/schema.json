@@ -167,6 +167,14 @@
               },
               "maxItems": 100,
               "minItems": 0
+            },
+            "inlineLinks": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/inlineLink"
+              },
+              "maxItems": 100,
+              "minItems": 0
             }
           },
           "required": [
@@ -176,7 +184,10 @@
             "chapter",
             "blocks"
           ],
-          "additionalProperties": false
+          "additionalProperties": false,
+          "x-link-fields": [
+            "title"
+          ]
         },
         {
           "type": "object",
@@ -194,6 +205,14 @@
               "type": "string",
               "maxLength": 2000,
               "minLength": 0
+            },
+            "inlineLinks": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/inlineLink"
+              },
+              "maxItems": 100,
+              "minItems": 0
             }
           },
           "required": [
@@ -201,7 +220,10 @@
             "title",
             "suffix"
           ],
-          "additionalProperties": false
+          "additionalProperties": false,
+          "x-link-fields": [
+            "title"
+          ]
         },
         {
           "type": "object",
@@ -224,6 +246,14 @@
                 "context",
                 "italic"
               ]
+            },
+            "inlineLinks": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/inlineLink"
+              },
+              "maxItems": 100,
+              "minItems": 0
             }
           },
           "required": [
@@ -231,7 +261,10 @@
             "text",
             "style"
           ],
-          "additionalProperties": false
+          "additionalProperties": false,
+          "x-link-fields": [
+            "text"
+          ]
         },
         {
           "type": "object",
@@ -348,6 +381,14 @@
               "type": "integer",
               "minimum": 4,
               "maximum": 6
+            },
+            "inlineLinks": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/inlineLink"
+              },
+              "maxItems": 100,
+              "minItems": 0
             }
           },
           "required": [
@@ -355,7 +396,10 @@
             "title",
             "level"
           ],
-          "additionalProperties": false
+          "additionalProperties": false,
+          "x-link-fields": [
+            "title"
+          ]
         },
         {
           "type": "object",
@@ -373,13 +417,24 @@
               },
               "maxItems": 100,
               "minItems": 1
+            },
+            "inlineLinks": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/inlineLink"
+              },
+              "maxItems": 100,
+              "minItems": 0
             }
           },
           "required": [
             "type",
             "items"
           ],
-          "additionalProperties": false
+          "additionalProperties": false,
+          "x-link-fields": [
+            "items"
+          ]
         }
       ]
     },
@@ -415,6 +470,14 @@
           },
           "maxItems": 100,
           "minItems": 0
+        },
+        "inlineLinks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/inlineLink"
+          },
+          "maxItems": 100,
+          "minItems": 0
         }
       },
       "required": [
@@ -424,7 +487,12 @@
         "date",
         "blocks"
       ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "x-link-fields": [
+        "label",
+        "role",
+        "date"
+      ]
     },
     "entry": {
       "type": "object",
@@ -481,6 +549,14 @@
           },
           "maxItems": 20,
           "minItems": 1
+        },
+        "inlineLinks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/inlineLink"
+          },
+          "maxItems": 100,
+          "minItems": 0
         }
       },
       "required": [
@@ -494,7 +570,14 @@
         "placeholder",
         "roles"
       ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "x-link-fields": [
+        "title",
+        "intro",
+        "divider",
+        "role",
+        "date"
+      ]
     },
     "section": {
       "type": "object",
@@ -520,6 +603,60 @@
           },
           "maxItems": 80,
           "minItems": 0
+        },
+        "inlineLinks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/inlineLink"
+          },
+          "maxItems": 100,
+          "minItems": 0
+        },
+        "blocks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "const": "text",
+                "type": "string"
+              },
+              "text": {
+                "type": "string",
+                "maxLength": 10000,
+                "minLength": 0
+              },
+              "style": {
+                "type": "string",
+                "enum": [
+                  "body",
+                  "note",
+                  "source",
+                  "context",
+                  "italic"
+                ]
+              },
+              "inlineLinks": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/inlineLink"
+                },
+                "maxItems": 100,
+                "minItems": 0
+              }
+            },
+            "required": [
+              "type",
+              "text",
+              "style"
+            ],
+            "additionalProperties": false,
+            "x-link-fields": [
+              "text"
+            ]
+          },
+          "maxItems": 100,
+          "minItems": 0
         }
       },
       "required": [
@@ -527,7 +664,10 @@
         "subtitle",
         "entries"
       ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "x-link-fields": [
+        "subtitle"
+      ]
     },
     "portfolio": {
       "type": "object",
@@ -597,6 +737,14 @@
               "type": "string",
               "maxLength": 300,
               "minLength": 1
+            },
+            "inlineLinks": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/inlineLink"
+              },
+              "maxItems": 100,
+              "minItems": 0
             }
           },
           "required": [
@@ -612,7 +760,13 @@
             "phoneLink",
             "footer"
           ],
-          "additionalProperties": false
+          "additionalProperties": false,
+          "x-link-fields": [
+            "name",
+            "profession",
+            "introduction",
+            "footer"
+          ]
         },
         "sections": {
           "type": "array",
@@ -644,6 +798,14 @@
               "type": "string",
               "maxLength": 300,
               "minLength": 1
+            },
+            "inlineLinks": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/inlineLink"
+              },
+              "maxItems": 100,
+              "minItems": 0
             }
           },
           "required": [
@@ -652,7 +814,13 @@
             "date",
             "degree"
           ],
-          "additionalProperties": false
+          "additionalProperties": false,
+          "x-link-fields": [
+            "heading",
+            "school",
+            "date",
+            "degree"
+          ]
         },
         "media": {
           "type": "array",
@@ -678,6 +846,43 @@
         "education",
         "media",
         "resources"
+      ],
+      "additionalProperties": false
+    },
+    "inlineLink": {
+      "type": "object",
+      "properties": {
+        "field": {
+          "type": "string",
+          "maxLength": 32,
+          "minLength": 1
+        },
+        "start": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9999
+        },
+        "end": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10000
+        },
+        "url": {
+          "type": "string",
+          "maxLength": 2048,
+          "minLength": 1,
+          "x-text-url": true
+        },
+        "newTab": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "field",
+        "start",
+        "end",
+        "url",
+        "newTab"
       ],
       "additionalProperties": false
     }

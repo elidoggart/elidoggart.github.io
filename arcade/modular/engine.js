@@ -38,7 +38,19 @@ export class RackEngine {
  updateVoices(){const v=this.values,t=this.ctx.currentTime,spread=Math.max(0,v['friends.spread']+(this.meters['friends.intone']?this.read('friends.intone')*.2:0));this.voices.forEach((o,i)=>{o.frequency.setTargetAtTime(440*2**((v['friends.pitch']-69+i*spread*7)/12),t,.015);o.type=this.waveOverride||(v['friends.shape']<.33?'sine':v['friends.shape']<.66?'triangle':'sawtooth');});}
  updateGates(){this.opto.forEach(({f,g,cv},i)=>{cv.gain.setTargetAtTime(this.values[`optomix.level${i+1}`],this.ctx.currentTime,.01);const patched=this.patched(`optomix.cv${i+1}`)||this.patched(`optomix.strike${i+1}`);g.gain.setTargetAtTime(patched?0:this.values[`optomix.level${i+1}`],this.ctx.currentTime,.01);f.frequency.setTargetAtTime(120+(1-this.values[i?'optomix.damp2':'optomix.damp'])*(patched?1800:9000),this.ctx.currentTime,.015);});}
  patch(cables){for(const e of this.links){try{e.source.disconnect(e.target);}catch{}}this.links=[];for(const [a,b] of cables){const source=this.nodes[a],target=this.nodes[b];source.connect(target);this.links.push({a,b,source,target});}this.updateGates();this.updateVoices();this.mix.gain.setTargetAtTime(.13,this.ctx.currentTime,.01);this.set('ochd.rate',this.values['ochd.rate']);this.set('hendrik.mix',this.values['hendrik.mix']);this.set('morph.mix',this.values['morph.mix']);this.voiceGains.forEach((g,i)=>g.gain.setTargetAtTime(this.transientMode||this.patched(`friends.trig${i+1}`)?0:.3,this.ctx.currentTime,.01));}
- note(semitones){const t=this.ctx.currentTime;this.pitch.offset.setValueAtTime(semitones/12,t);this.pulse(this.gate,t,.08);this.pressure.offset.setTargetAtTime(.6,t,.01);}
+ note(semitones){
+  const t=this.ctx.currentTime;
+  this.pitch.offset.setValueAtTime(semitones/12,t);
+  // Taps less than 80 ms apart can share a high gate. Retrigger the
+  // directly connected envelope, leaving external gates on edge detection.
+  const direct=this.links.filter(e=>e.a==='touch.gate'&&(e.b==='contour.gate'||e.b==='contour.retrigger'));
+  if(direct.length){
+   this.envelope();
+   for(const e of direct)this.meters[e.b].high=true;
+  }
+  this.pulse(this.gate,t,.08);
+  this.pressure.offset.setTargetAtTime(.6,t,.01);
+ }
  envelope(){const t=this.ctx.currentTime,v=this.values,p=this.env.offset,decay=v['contour.decay']*(1+(this.meters['contour.decay']?Math.max(-.8,this.read('contour.decay')):0));p.cancelScheduledValues(t);p.setValueAtTime(0,t);p.linearRampToValueAtTime(1,t+v['contour.attack']);p.linearRampToValueAtTime(v['contour.sustain'],t+v['contour.attack']+decay*(.2+v['contour.curve']*.6));p.linearRampToValueAtTime(0,t+v['contour.attack']+decay);this.pulse(this.eon,t+v['contour.attack']);this.pulse(this.eoc,t+v['contour.attack']+decay);}
  disturb(){this.nextRandom=0;}
  splice(){this.slice=(this.slice+1)%8;this.nextGrain=0;}

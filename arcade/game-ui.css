@@ -37,7 +37,7 @@
 .pause-menu .pause-actions{width:100%;margin-top:8px;gap:8px}
 .pause-menu .primary,.pause-menu .pause-actions .primary{min-height:44px;padding:12px;font:12px var(--arcade-mono);text-align:center;justify-content:center}
 /* Unused touch pads should not squeeze launch and pause menus. */
-.tanks-game:has(#overlay:not([hidden]))>.touch-controls,.still-game:is([data-state="ready"],[data-state="paused"])>.touch-controls{display:none}
+.tanks-game:has(#overlay:not([hidden]))>.touch-controls{display:none}
 .tanks-game .arena:has(#overlay.launch-screen){height:100%;aspect-ratio:auto;width:min(600px,100%)}
 .arcade-menu .scores-link,.arcade-menu .game-options[aria-label="Equation"] .scores-link{display:flex;align-items:center;justify-content:center;min-height:40px;padding:8px 18px;border:1px solid var(--arcade-line);text-decoration:none;background:white;color:var(--arcade-ink);font:11px var(--arcade-mono)}
 .arcade-menu .scores-link:hover{border-color:var(--arcade-red);color:var(--arcade-red)}
@@ -77,3 +77,6 @@
  .game-tools :is(button,#effects-button,#music,#music-button,#pause,#pause-button,#map-button,#help-button,#help-open,#scores-open){min-height:36px}
 }
 @media(prefers-reduced-motion:reduce){.portfolio-return.holding::after{animation:none}}
+
+/* Keep navigation instant on timed game screens. */
+::view-transition-group(root),::view-transition-old(root),::view-transition-new(root){animation-duration:0s}

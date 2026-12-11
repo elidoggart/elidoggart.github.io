@@ -23,7 +23,18 @@ test('clearing unlocks a physical exit; only crossing it advances the stage',()=
 
 test('kill method and accuracy cannot add points to the time score',()=>{const g=empty();g.levelShots=1;g.enemies[0].x=0;g.enemies[0].z=g.player.z+1.1;g.melee();g.step(.01);assert.equal(g.levelHits,0);assert.equal(g.points,0);const expected=roomTimeScore(g.roomTime,g.roomRealTime);leave(g);assert.equal(g.points,expected)});
 
-test('arcade launches Still and the old Doom bookmark forwards to it',async()=>{const {readFile}=await import('node:fs/promises');const index=await readFile(new URL('../index.html',import.meta.url),'utf8'),old=await readFile(new URL('../doom.html',import.meta.url),'utf8');assert(index.includes('aria-label="Still launch options"'));for(const mode of Object.keys(MODES))assert(index.includes(`still.html?difficulty=${mode}&amp;play=1`));assert(index.includes('still.html?scores=1'));assert(!index.includes('href="doom.html"'));assert(old.includes('url=still.html'));assert(!old.includes('doom-runtime.js'))});
+test('retired games are kept in source but omitted from the arcade and deployment',async()=>{
+ const {readFile}=await import('node:fs/promises');
+ const load=path=>readFile(new URL('../'+path,import.meta.url),'utf8');
+ const index=await load('index.html');
+ assert.doesNotMatch(index,/(?:still|doom)\.(?:html|svg)/);
+ assert.match(await load('still.html'),/still\.js/);
+ const old=await load('doom.html');
+ assert(old.includes('url=still.html'));assert(!old.includes('doom-runtime.js'));
+ const {shipArcadeFile}=await import('../../scripts/arcade-files.mjs');
+ for(const path of ['still.html','still.css','still-engine.js','art/still.svg','doom.html','doom1.wad','doom-runtime.wasm','doom-source.zip'])assert.equal(shipArcadeFile(path),false);
+ for(const path of ['space.html','tanks.html','reaction.html','equation.html','instrument.html','modular.html','art/modular.svg'])assert.equal(shipArcadeFile(path),true);
+});
 
 
 test('both clocks reduce score, with world time weighted more heavily',()=>{assert.equal(roomTimeScore(0,0),10000);assert.equal(roomTimeScore(10,0),5000);assert(roomTimeScore(0,10)<10000);assert(roomTimeScore(10,0)<roomTimeScore(0,10));const still=empty(),moving=empty();run(still,1);run(moving,1,{x:1});assert(Math.abs(still.roomRealTime-moving.roomRealTime)<1e-9);assert(still.roomValue>moving.roomValue)});

@@ -28,9 +28,20 @@ const sound=()=>Object.fromEntries(soundFields.map(k=>[k,clone(cfg[k])]));
 const banks={synth:{slot:0,slots:Array.from({length:8},()=>sound()),seq:sequenceDefaults('endless')},drum:{slot:0,slots:Array.from({length:8},(_,i)=>({...sound(),engine:'drum',knobs:[.25+i*.025,.16+i*.055,0,0],adsr:[.002,.07,1,.02],effect:[.2,.1,0,1]})),seq:sequenceDefaults('pattern')}};
 const presets=[['fm',[.18,.4,.2,.1],'Bell'],['fm',[.08,.65,.08,.05],'Electric piano'],['saw',[.15,.0,.4,.1],'Warm saw'],['saw',[.65,.7,.15,.2],'Wide pulse'],['tone',[0,0,0,0],'Sine'],['tone',[1,0,0,0],'Triangle'],['fm',[.6,.8,.1,.3],'Metal FM'],['saw',[.9,.2,.6,.5],'Driven saw']];
 presets.forEach(([engine,knobs],i)=>Object.assign(banks.synth.slots[i],{engine,knobs:[...knobs]}));
+const quickSound=$('#quick-sound');
+for(const [group,bank] of [['Synth','synth'],['Drums','drum']]){
+ const options=document.createElement('optgroup');options.label=group;
+ presets.forEach((preset,i)=>options.append(new Option(bank==='synth'?preset[2]:'Drum kit '+(i+1),bank+'-'+i)));
+ quickSound.append(options);
+}
+quickSound.onchange=()=>{
+ const [bank,slot]=quickSound.value.split('-');
+ setMode(bank);chooseSound(Number(slot));quickSound.blur();
+};
 const savedBanks={synth:clone(banks.synth.slots),drum:clone(banks.drum.slots)},savedSamples={synth:Array(8).fill(null),drum:Array(8).fill(null)};
 const memo=new MemoKeys();let lastConfigured;
 const sampleBanks={synth:Array(8).fill(null),drum:Array(8).fill(null)};let stopHeld=false;
+let playSession=0;
 const pressed=new Map(),latched=new Map(),editingKeys=new Set();let editChord=new Set(), editTies=0;
 const message=t=>$('#message').textContent=t;
 function send(type,extra={}){node?.port.postMessage({type,...extra});}
@@ -79,13 +90,22 @@ async function noteOn(id,index){if(pressed.has(id))return;if(source==='drum'&&cf
   editingKeys.add(id);editChord.add(entry.note);if(cfg.seq.type==='pattern'){if(cfg.seq.hold&&!liveEdit&&state.seqPlaying)cursor=state.seqStep;const step=cfg.seq.steps[cursor]||{notes:[],tie:false};step.notes=step.notes.includes(entry.note)?step.notes.filter(n=>n!==entry.note):[...step.notes,entry.note];cfg.seq.steps[cursor]=step;updateSequence();configure();}
   if(await start())if(pressed.has(id))send('audition',{id,note:entry.note});return;
  }
- if(await start())if(pressed.get(id)===entry||latched.get(id)===entry)send('on',{id,note:entry.note,transpose:!(page==='sequence'&&cfg.seq.type==='pattern')});
+ // A tap can end before the audio worklet finishes loading.
+ const loading=!node,session=playSession;
+ if(!await start()||session!==playSession)return;
+ if(pressed.get(id)===entry||latched.get(id)===entry){
+  send('on',{id,note:entry.note,transpose:!(page==='sequence'&&cfg.seq.type==='pattern')});
+ }else if(loading&&!pressed.has(id)&&!latched.has(id)){
+  const tap='tap-'+id;
+  send('on',{id:tap,note:entry.note,transpose:true});
+  setTimeout(()=>send('off',{id:tap}),115);
+ }
 }
 function noteOff(id){const entry=pressed.get(id);if(!entry)return;pressed.delete(id);if(samplingKey===id){send('sample-stop');samplingKey=null;mode=source;page='engine';cfg.knobs=[0,1,1,1];configure();updatePage();highlight();return;}
  if(editingKeys.has(id)){editingKeys.delete(id);send('off',{id});if(!editingKeys.size&&cfg.seq.type==='endless'){if(cfg.seq.steps.length<128){cfg.seq.steps.push({notes:[...editChord],tie:false});for(let i=0;i<editTies&&cfg.seq.steps.length<128;i++)cfg.seq.steps.push({notes:[],tie:true});}editTies=0;cursor=cfg.seq.steps.length;editChord.clear();updateSequence();configure();}}
  else if(hold)latched.set(id,entry);else send('off',{id});highlight();}
-function panic(){pressed.clear();latched.clear();editingKeys.clear();editChord.clear();editTies=0;send('panic');highlight();}
-function setOctave(delta){panic();octave=clamp(octave+delta,0,7);$('#octave-label').textContent='F'+octave+' — E'+(octave+2);for(const el of $$('.key,.map-key')){const i=Number(el.dataset.index);el.setAttribute('aria-label',names[(i+5)%12]+(octave+Math.floor((i+5)/12))+' · '+labels[i]);}}
+function panic(){playSession++;pressed.clear();latched.clear();editingKeys.clear();editChord.clear();editTies=0;send('panic');highlight();}
+function setOctave(delta){panic();octave=clamp(octave+delta,0,7);$('#octave-label').textContent='F'+octave+' — E'+(octave+2);for(const el of $$('.key,.map-key')){const i=Number(el.dataset.index);el.title=names[(i+5)%12]+(octave+Math.floor((i+5)/12))+' · '+labels[i];el.setAttribute('aria-label',el.title);}}
 function setShift(){shifted=shiftLatch||shiftHeld;$('#device-shift').setAttribute('aria-pressed',shifted);refreshKnobs();}
 const knobEls=[],deviceKnobs=[];
 for(let i=0;i<4;i++){
@@ -167,7 +187,7 @@ function loadStudy(kind){$('#help').close();panic();setMode('synth');cfg.seq.ena
 $('#study-rotor').onclick=()=>loadStudy('rotor');$('#study-birds').onclick=()=>loadStudy('birds');
 $('#effect-type').onchange=e=>{selectModule('effect',e.target.value);updatePage();};$('#lfo-type').onchange=e=>{selectModule('lfo',e.target.value);updatePage();};$('#lfo-shape').onchange=e=>{cfg.lfoShape=e.target.value;configure();};$('#lfo-sync').onchange=e=>{cfg.lfoSync=e.target.checked;configure();updateCompanion();};$('#lfo-free').onchange=e=>{cfg.lfoFree=e.target.checked;configure();};$('#module-enabled').onclick=()=>{cfg[mode==='mixer'?'masterfxOn':page+'On']=!cfg[mode==='mixer'?'masterfxOn':page+'On'];configure();updatePage();};
 function chooseSound(i){saveSound();panic();banks[source].slot=i;Object.assign(cfg,clone(banks[source].slots[i]));recallSample();if(source==='synth')$('#engine').value=cfg.engine;moduleBrowser=null;page='engine';configure();updatePage();message(source==='drum'?'Drum kit '+(i+1):'Preset '+(i+1)+' · '+presets[i][2]);}
-function updatePresets(){$$('.preset').forEach((b,i)=>{const tape=mode==='tape'||mode==='mixer',name=tape?['Loop in','Loop out','Loop toggle','Brake','Reverse','Chop','Memory 1','Memory 2'][i]:source==='drum'?'Drum kit '+(i+1):'Preset '+(i+1)+' · '+presets[i][2];b.setAttribute('aria-label',name);b.title=name;b.setAttribute('aria-pressed',tape?i===2&&state.loop:banks[source].slot===i);});}
+function updatePresets(){quickSound.value=source+'-'+banks[source].slot;$$('.preset').forEach((b,i)=>{const tape=mode==='tape'||mode==='mixer',name=tape?['Loop in','Loop out','Loop toggle','Brake','Reverse','Chop','Memory 1','Memory 2'][i]:source==='drum'?'Drum kit '+(i+1):'Preset '+(i+1)+' · '+presets[i][2];b.setAttribute('aria-label',name);b.title=name;b.setAttribute('aria-pressed',tape?i===2&&state.loop:banks[source].slot===i);});}
 function presetChoices(){const engine=['fm','saw','tone','sample'][presetCategory];return source==='drum'?Array.from({length:8},(_,i)=>['drum',banks.drum.slots[i].knobs,'Drum kit '+(i+1),i]):engine==='sample'?[['sample',[0,1,1,1],'Empty sampler']]:presets.filter(p=>p[0]===engine);}
 function loadPreset(){const p=presetChoices()[presetIndex];if(!p)return;const base=source==='drum'?clone(savedBanks.drum[p[3]]):clone(savedBanks.synth[0]);Object.assign(cfg,base,{engine:p[0],knobs:[...p[1]]});sampleData=null;sampleBanks[source][banks[source].slot]=null;send('sample',{samples:null});configure();updatePage();}
 function openPresets(i){saveSound();banks[source].slot=i;presetBrowser=true;engineBrowser=sequenceBrowser=false;moduleBrowser=null;page='engine';presetCategory=Math.max(0,['fm','saw','tone','sample'].indexOf(cfg.engine));presetIndex=0;updatePage();}
@@ -313,3 +333,6 @@ for(const b of $$('.instrument button:not(.key):not(#record):not(#stop):not(#dev
 
 // Parent navigation retains the worklet, tape and held sequencer.
 if(studioHost){window.arcadePortable={release:()=>{endRecord();releaseBend();panic();},stop:()=>{endRecord();panic();cfg.seq.hold=false;configure();send('stop');}};addEventListener('keydown',e=>{if(e.code==='Escape'&&!document.querySelector('dialog[open]')){e.preventDefault();e.stopImmediatePropagation();studioHost.collapse();}},true);}
+
+// Keep the large touch keyboard and the desktop shortcut legends discoverable.
+if(matchMedia('(pointer: coarse) and (max-width: 650px)').matches)$('#mapping-toggle').click();

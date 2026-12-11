@@ -4,3 +4,21 @@
 
 /* Keep the playfield free of instructional copy. */
 .controls{justify-content:flex-end}.actions{margin-top:24px}#save-status:empty{display:none}#score-form{margin-top:24px}.reaction-game[data-level="1"] .halves{inset:15% 0}
+
+/* Fit the stimulus, both tap zones and restart on a short phone screen. */
+@media (orientation:landscape) and (max-height:540px) {
+ .reaction-game .game-header{min-height:42px;padding:3px 14px}
+ .reaction-game main{padding:0 14px 4px}
+ .levels{gap:6px;margin-bottom:8px}
+ .levels button{min-height:36px;padding:5px 10px;flex-direction:row;gap:8px}
+ .arena{height:calc(100dvh - 140px);min-height:190px}
+ .arena-top{top:8px}.arena-bottom{bottom:8px}
+ .controls{padding:5px 0}
+ #panel{padding:18px 8px}
+ .mark{display:none}
+ #title{font-size:28px;margin:4px}
+ .actions,#score-form,#splits{margin-top:8px}
+ #prompt{top:16%;font-size:18px}
+ .dots{width:clamp(76px,27dvh,130px);height:clamp(76px,27dvh,130px);gap:13px}
+ .arena:has(#score-form:not([hidden])){min-height:244px}
+}

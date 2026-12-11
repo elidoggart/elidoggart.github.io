@@ -1,6 +1,6 @@
 import {test,expect} from '@playwright/test';
 test('persistent preview selects nested content and updates without saving',async({page,context})=>{
- await page.goto('/editor/');await expect(page.locator('#status')).not.toHaveText('Loading content…');
+ await page.goto('/editor/forms-host.html');await expect(page.locator('#status')).not.toHaveText('Loading content…');
  const opened=context.waitForEvent('page');await page.getByRole('button',{name:'Pop-out preview',exact:true}).click();const popup=await opened;
  const preview=popup.frameLocator('iframe');await expect(preview.locator('.name')).toBeVisible();
  await preview.getByRole('button',{name:/Expand Nimbus Power Systems.*Internship/}).click();await preview.getByRole('heading',{name:'LabView',exact:true}).click();
@@ -14,5 +14,5 @@ test('persistent preview selects nested content and updates without saving',asyn
  await popup.close();const reopened=context.waitForEvent('page');await page.getByRole('button',{name:'Pop-out preview',exact:true}).click();await expect((await reopened).frameLocator('iframe').locator('.name')).toBeVisible();
 });
 test('blocked popup gives an actionable message',async({page})=>{
- await page.goto('/editor/');await expect(page.locator('#status')).not.toHaveText('Loading content…');await page.evaluate(()=>window.open=()=>null);await page.getByRole('button',{name:'Pop-out preview',exact:true}).click();await expect(page.locator('#status')).toContainText('Allow pop-ups');
+ await page.goto('/editor/forms-host.html');await expect(page.locator('#status')).not.toHaveText('Loading content…');await page.evaluate(()=>window.open=()=>null);await page.getByRole('button',{name:'Pop-out preview',exact:true}).click();await expect(page.locator('#status')).toContainText('Allow pop-ups');
 });

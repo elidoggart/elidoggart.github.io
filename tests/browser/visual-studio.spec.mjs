@@ -1,0 +1,111 @@
+import {test,expect} from '@playwright/test';
+import fs from 'node:fs';
+
+const fixture=JSON.parse(fs.readFileSync('tests/fixtures/editor-content.json')).portfolio;
+const saved=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('eli-portfolio-draft-v1'))?.portfolio);
+const jump=(page,title)=>page.locator('.jump[title="'+title+'"]').click();
+
+test('inline edits can be undone, autosaved, reloaded and previewed on a phone',async({page})=>{
+ const errors=[];
+ page.on('pageerror',error=>errors.push(error.message));
+ await page.goto('/editor/');
+ const preview=page.frameLocator('#preview');
+ const project=fixture.sections[1].entries[0];
+ await jump(page,'Projects');
+ await jump(page,project.title);
+ const intro=preview.locator('#entry-mqp .entry-intro');
+ await intro.fill('Temporary draft');
+ await expect.poll(async()=>(await saved(page))?.sections[1].entries[0].intro).toBe('Temporary draft');
+ await page.locator('#undo').click();
+ await expect(intro).toHaveText(project.intro);
+ await page.locator('#redo').click();
+ await expect(intro).toHaveText('Temporary draft');
+ await page.locator('#save').click();
+ await expect(page.locator('#draft-state')).toHaveText('Saved locally');
+ await page.reload();
+ await jump(page,'Projects');
+ await expect(intro).toHaveText('Temporary draft');
+ await page.locator('[data-screen=mobile]').click();
+ await expect(page.locator('#preview')).toHaveCSS('width','390px');
+ await page.locator('#canvas-preview').click();
+ await expect(preview.locator('[data-edit-path]')).toHaveCount(0);
+ await expect(intro).toHaveText('Temporary draft');
+ await page.locator('#canvas-preview').click();
+ await page.setViewportSize({width:390,height:844});
+ await page.locator('#toggle-outline').click();
+ await jump(page,'Skills');
+ await expect(preview.locator('#view-skills')).toBeVisible();
+ await expect(page.locator('#outline')).toBeHidden();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+ expect(errors).toEqual([]);
+});
+
+test('photo order, captions, resume settings and draft backup in the visual editor',async({page})=>{
+ await page.goto('/editor/');
+ for(const label of ['Passions','Photography','Digital Photography'])await jump(page,label);
+ const photos=page.locator('.album-grid button');
+ await expect(photos).toHaveCount(20);
+ const image=i=>photos.nth(i).locator('img');
+ const first=await image(0).getAttribute('src');
+ await page.locator('.album [aria-label="Move later"]').click();
+ await expect(image(1)).toHaveAttribute('src',first);
+ await photos.nth(1).press('Alt+ArrowLeft');
+ await expect(image(0)).toHaveAttribute('src',first);
+ await photos.nth(4).click();
+ await page.locator('.album [aria-label="Caption"]').fill('A new caption');
+ await page.locator('.album .primary').click();
+ const photo=page.frameLocator('#preview').locator('#details-digital .photo-gallery figure:nth-child(5)');
+ await expect(photo).toHaveText('A new caption');
+ await photo.locator('img').click();
+ await expect(page.locator('.album-index')).toContainText('5 of 20');
+ await page.locator('.album .primary').click();
+ await page.locator('#editor-nav [data-group=resume]').click();
+ await expect(page.locator('#fields input[type=file]').first()).toBeVisible();
+ await page.locator('.close-fields').click();
+ await page.locator('#more').click();
+ const download=page.waitForEvent('download');
+ await page.locator('#export').click();
+ expect((await download).suggestedFilename()).toBe('portfolio-draft.zip');
+});
+
+test('the Arcade and Tools paragraph can be removed and rebuilt using ordinary links',async({page})=>{
+ await page.goto('/editor/');
+ await jump(page,'Passions');
+ await jump(page,'Arcade Tools');
+ const preview=page.frameLocator('#preview');
+ const row=preview.locator('#view-passions .page-text p');
+ const anchors=row.locator('a');
+ const url=page.locator('.link-dialog [aria-label=Destination]');
+ const apply=page.locator('.link-dialog .primary');
+ await expect(anchors).toHaveText(['Arcade','Tools']);
+ await anchors.first().click();
+ await expect(url).toHaveValue('arcade/');
+ await url.fill('javascript:void(0)');
+ await apply.click();
+ await expect(page.locator('.link-error')).toBeVisible();
+ await page.locator('.link-dialog .danger').click();
+ await expect(anchors).toHaveText(['Tools']);
+ await anchors.first().click();
+ await page.locator('.link-dialog .danger').click();
+ await expect(row).toHaveCount(0);
+ await expect.poll(async()=>(await saved(page))?.sections[3].blocks).toEqual([]);
+ await preview.locator('#view-passions .write-actions button:first-child').click();
+ await row.fill('Arcade Tools');
+ for(const [label,target] of [['Arcade','arcade/'],['Tools','tools/']]){
+  await row.click();
+  await row.evaluate((p,text)=>{
+   const node=p.lastChild,start=node.textContent.indexOf(text);
+   p.ownerDocument.getSelection().setBaseAndExtent(node,start,node,start+text.length);
+  },label);
+  await page.locator('#text-link').click();
+  await expect(page.locator('.link-dialog [aria-label="Link text"]')).toHaveValue(label);
+  await url.fill(target);
+  await apply.click();
+  await expect(page.locator('.link-dialog')).toBeHidden();
+  await expect(anchors.last()).toHaveText(label);
+ }
+ await expect.poll(async()=>(await saved(page))?.sections[3].blocks).toEqual(fixture.sections[3].blocks);
+ await page.locator('#canvas-preview').click();
+ await expect(anchors).toHaveText(['Arcade','Tools']);
+ await expect(anchors.last()).toHaveAttribute('href','tools/');
+});

@@ -1,0 +1,32 @@
+/* Only the editable frame gets these affordances. */
+[data-edit-path] { cursor:text; border-radius:2px; white-space:pre-wrap; overflow-wrap:anywhere; min-height:1em }
+[data-edit-path]:hover { background:#99001108; outline:1px dashed #99001155; outline-offset:4px }
+[data-edit-path]:focus { background:#fff9f8; outline:1.5px solid #990011; outline-offset:4px }
+[data-edit-path]:empty { min-width:3em; display:block }
+[data-edit-path]:empty:before { content:attr(data-empty); color:#827879; font-weight:400; pointer-events:none }
+[data-canvas-kind=image], [data-canvas-kind=image] a { cursor:pointer!important }
+[data-canvas-kind=image]:hover, [data-canvas-kind=image]:focus-visible {outline:2px solid #990011;outline-offset:4px}
+[data-canvas-kind=entry][data-selected]>.entry-summary,
+[data-canvas-kind=role][data-selected].work-role-control,
+[data-canvas-kind=block][data-selected]:not([data-edit-path]){ box-shadow:-12px 0 0 -5px white; position:relative }
+[data-canvas-kind=entry][data-selected]>.entry-summary:before,
+[data-canvas-kind=role][data-selected].work-role-control:before,
+[data-canvas-kind=block][data-selected]:not([data-edit-path]):before {
+ content:''; position:absolute; left:-14px; top:0; height:min(100%,52px); width:2px; background:#a51828;
+}
+[data-canvas-path] {scroll-margin-top:14px}
+[data-canvas-kind=image] a:focus-visible{outline-color:#990011}
+@media(max-width:640px){[data-edit-path]:focus{outline-offset:2px}}
+
+/* These controls are siblings of the editable text, so they never enter a draft. */
+.write-actions{display:flex;gap:12px;align-items:center;margin:20px 0 5px}
+.write-actions button,.append-link{
+ cursor:pointer;font:13px/1.3 -apple-system,BlinkMacSystemFont,sans-serif;
+ color:#716565;background:#fff;border:1px dashed #d8cccc;border-radius:5px;min-height:32px;padding:6px 10px
+}
+.write-actions button:hover,.append-link:hover{background:#fbf6f6;border-color:#990011;color:#990011}
+.page-text>.text-links{display:inline-block;max-width:100%}
+.append-link{margin:4px 0 4px 14px;color:#990011}
+[data-text-link]{cursor:pointer}
+[data-text-link]:hover{text-decoration-thickness:2px}
+[data-edit-path]::selection, [data-edit-path] *::selection{background:#edd1d6}

@@ -32,7 +32,7 @@ export function makeRound(difficulty,rng=Math.random,familyIndex){
 }
 export function evaluate(round,fn){if(round.implicit||fn.implicit)return evaluateImplicit(round,fn);let squared=0;for(const p of round.points){const v=fn(p.x,p.y);if(!Number.isFinite(v)||Math.abs(v)>1e12)throw Error('Your equation must be finite throughout the shown area.');squared+=(v-p.z)**2;}const rmse=Math.sqrt(squared/round.points.length),error=rmse/(round.range[1]-round.range[0]);return{rmse,error,closeness:100*Math.exp(-6*error)};}
 export function scoreRound(error,guesses,seconds,structural=Math.exp(-6*error)){return Math.round(10000*combinedAccuracy(error,structural)*Math.max(.6,1-.08*(guesses-1))*(.65+.35*Math.exp(-Math.max(0,seconds)/180)));}
-export function readScores(storage){try{return JSON.parse(storage.getItem('equation-scores-v1')||'[]').filter(s=>/^[A-Z]{3}$/.test(s.initials)&&['easy','medium','hard'].includes(s.difficulty)&&Number.isInteger(s.score)&&s.score>=0&&s.score<=40000).sort((a,b)=>b.score-a.score).slice(0,30);}catch{return[];}}
+export function readScores(storage){try{return JSON.parse(storage.getItem('equation-scores-v1')||'[]').filter(s=>s&&/^[A-Z]{3}$/.test(s.initials)&&['easy','medium','hard'].includes(s.difficulty)&&Number.isInteger(s.score)&&s.score>=0&&s.score<=40000).sort((a,b)=>b.score-a.score).slice(0,30);}catch{return[];}}
 // Recognize broad mathematical families, independently of fitted coefficients.
 export function structure(source,dimensions=2){
  const fn=compile(source,dimensions),text=source.toLowerCase(),families=new Set();

@@ -17,9 +17,9 @@ let pauseFrom='playing';const reducedMotion=matchMedia('(prefers-reduced-motion:
 const keys=new Set();let pointer={x:700,y:320},fire=false,queuedShot=false,last=performance.now(),acc=0,shown='',touchMove={x:0,y:0},touchAim=null;
 const input=()=>{const shot=queuedShot;queuedShot=false;return {x:touchMove.x+(keys.has('KeyD')?1:0)-(keys.has('KeyA')?1:0),y:touchMove.y+(keys.has('KeyS')?1:0)-(keys.has('KeyW')?1:0),aim:touchAim??Math.atan2(pointer.y-game.player.y,pointer.x-game.player.x),fire:fire||keys.has('KeyF'),firePressed:shot};};
 function resetInput(){game.player.pendingFire=0;keys.clear();fire=false;queuedShot=false;touchMove={x:0,y:0};touchAim=null;document.querySelectorAll('.pad i').forEach(e=>e.style.transform='');}
-function pause(){if(['playing','clear'].includes(game.state)){pauseFrom=game.state;game.state='paused';resetInput();}else if(game.state==='paused')game.state=pauseFrom;sync();}
+function pause(){if(['playing','clear'].includes(game.state)){pauseFrom=game.state;game.state='paused';resetInput();}else if(game.state==='paused'){game.state=pauseFrom;resetInput();canvas.focus({preventScroll:true});}sync();}
 addEventListener('keydown',e=>{
- if(dialogOpen()||e.target.closest('input,textarea,select,[contenteditable]'))return;
+ if(e.ctrlKey||e.metaKey||e.altKey||dialogOpen()||e.target.closest('input,textarea,select,[contenteditable]'))return;
  if(e.code==='KeyP'||e.code==='Escape'){if(!e.repeat&&['playing','clear','paused'].includes(game.state)){e.preventDefault();pause();}return;}
  // Let Space activate focused controls before handling gameplay shortcuts.
  if(e.target.closest('button,a'))return;

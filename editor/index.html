@@ -1,9 +1,82 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob:; font-src 'self'; connect-src 'self' https://api.github.com https://portfolio-editor-auth.elidoggart.workers.dev; frame-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'"><title>Portfolio editor · Eli Doggart</title><link rel="icon" href="../favicon.ico?v=resume-20261011" sizes="16x16 32x32 48x48"><link rel="icon" type="image/png" href="../favicon-32.png?v=resume-20261011" sizes="32x32"><link rel="icon" type="image/svg+xml" href="../favicon-flow.svg?v=resume-20261011" sizes="any"><link rel="apple-touch-icon" href="../apple-touch-icon.png?v=resume-20261011" sizes="180x180"><link rel="stylesheet" href="editor.css"><link rel="stylesheet" href="image-picker.css"><link rel="stylesheet" href="forms-first.css"><link rel="stylesheet" href="stats.css"><script type="module" src="editor.mjs"></script></head><body class="editor forms-editor">
-<header class="editor-header"><div><h1>Portfolio editor</h1><p class="review-label">Edit your portfolio · Review it before it goes live</p></div><div class="actions"><button id="open-stats" type="button">Stats</button><button id="signin">GitHub setup</button><span id="draft-state" class="draft-state">Saved in this browser</span><button id="save" class="primary">Save Draft</button><a class="file-button" href="guide.html" target="_blank" rel="noopener" aria-label="Visual guide (opens in a new tab)">Visual guide</a><button id="popout-preview" type="button">Pop-out preview</button><button id="open-preview">Preview website</button><button id="publish" aria-describedby="publish-note">Publish…</button></div></header>
-<div class="notice"><strong id="mode-label">Local draft mode</strong><span id="publish-note">Save Draft keeps your work in this browser. The live website stays unchanged.</span></div>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob:; font-src 'self'; connect-src 'self' https://api.github.com https://portfolio-editor-auth.elidoggart.workers.dev; frame-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'"><title>Portfolio editor · Eli Doggart</title><link rel="icon" href="../favicon.ico?v=resume-20261011" sizes="16x16 32x32 48x48"><link rel="icon" type="image/png" href="../favicon-32.png?v=resume-20261011" sizes="32x32"><link rel="icon" type="image/svg+xml" href="../favicon-flow.svg?v=resume-20261011" sizes="any"><link rel="apple-touch-icon" href="../apple-touch-icon.png?v=resume-20261011" sizes="180x180"><link rel="stylesheet" href="editor.css"><link rel="stylesheet" href="image-picker.css"><link rel="stylesheet" href="stats.css"><link rel="stylesheet" href="studio.css">
+<script type="module" src="editor.mjs"></script></head>
+<body class="editor visual-editor studio">
+<header class="bar">
+ <div class="bar-start">
+  <button id="toggle-outline" class="compact" title="Toggle outline" aria-label="Toggle outline" aria-expanded="true" aria-controls="outline" data-icon="panel"></button>
+  <h1>Portfolio editor</h1><span class="environment">Local</span>
+ </div>
+ <div class="history">
+  <button id="undo" class="compact" aria-label="Undo" title="Undo (⌘Z)" data-icon="undo" disabled></button>
+  <button id="redo" class="compact" aria-label="Redo" title="Redo (⇧⌘Z)" data-icon="redo" disabled></button>
+  <span id="draft-state" role="status" title="Drafts save automatically in this browser">Loading…</span>
+ </div>
+ <div class="screen-switch" aria-label="Page width">
+  <button class="compact" aria-pressed="true" aria-label="Desktop" title="Desktop" data-icon="desktop" data-screen="desktop"></button>
+  <button class="compact" aria-pressed="false" aria-label="Phone" title="Phone · 390 px" data-icon="phone" data-screen="mobile"></button>
+  <select id="viewport" hidden aria-label="Page width"><option value="desktop">Desktop</option><option value="mobile">Phone</option></select>
+ </div>
+ <div class="bar-end">
+  <button id="save" title="Save draft (⌘S)" class="save-action">Save draft</button>
+  <button id="canvas-preview" class="preview-action" data-icon="eye" aria-pressed="false"><span>Preview</span></button>
+  <button id="publish" aria-describedby="publish-note" disabled>Publish</button>
+  <div class="menu-wrap">
+   <button class="compact" id="more" data-menu="more-list" aria-expanded="false" data-icon="dots" aria-label="More options" title="More options"></button>
+   <div class="menu" id="more-list" hidden>
+    <button id="open-stats" data-icon="chart">Stats</button>
+    <button id="signin" hidden>GitHub setup</button>
+    <button id="export" data-icon="download">Download backup</button>
+    <label class="file-button"><span data-icon="upload"></span>Restore backup<input id="import" type="file" accept=".json,.zip"></label>
+    <hr><a href="guide.html" target="_blank" rel="noopener" data-icon="book">Visual guide</a>
+    <button id="refresh" data-icon="reload">Refresh page preview</button>
+   </div>
+  </div>
+ </div>
+</header>
+<div class="notice mode" hidden><strong id="mode-label">Local draft</strong><span id="publish-note">Drafts save in this browser.</span></div>
 <div id="remote-tools" class="remote-tools" hidden><button id="load-remote">Load GitHub draft</button><a id="draft-link" target="_blank" rel="noopener" hidden>Review public draft</a><button id="logout">Sign out</button><button id="deployment" hidden>Refresh deployment status</button></div>
-<div class="editor-layout"><aside class="editor-tools"><label class="mobile-section">Edit section<select id="editor-section" aria-label="Edit section"></select></label><nav id="editor-nav" aria-label="Content groups"></nav><div class="draft-tools"><p class="nav-label">Draft tools</p><button id="undo" disabled>Undo</button><button id="redo" disabled>Redo</button><button id="export">Download backup</button><label class="file-button">Restore backup<input id="import" type="file" accept=".json,.zip"></label><p class="help">Save keeps your draft. Preview shows the result. Publish updates the live website.</p></div></aside><div class="editor-main">
-<p id="draft-completeness" class="draft-completeness" role="status" hidden></p><p id="status" class="status" role="status" aria-live="polite">Loading content…</p>
-<div class="workspace"><main id="fields" aria-label="Content fields"></main></div></div></div>
-<dialog id="website-preview" aria-labelledby="website-preview-title"><div class="preview-tools"><h2 id="website-preview-title">Website preview</h2><label>View <select id="viewport"><option value="desktop">Desktop</option><option value="mobile">Phone · 390 px</option></select></label><button id="refresh">Refresh preview</button><button id="close-preview">Back to forms</button></div><p id="preview-status">Uses your website’s existing layout.</p><div id="preview-scroll"><iframe id="preview" title="Portfolio draft preview" sandbox="allow-scripts allow-same-origin allow-popups allow-downloads"></iframe></div></dialog>
-<dialog id="publish-dialog"><h2>Sign in to publish</h2><div id="publish-message"><p>Save Draft keeps your work in this browser. Download backup keeps a copy you can restore on another computer.</p><p>Publishing requires the approved production editor and a reviewed, validated GitHub draft.</p></div><button id="confirm-publish" class="primary" hidden>Publish reviewed draft</button><form method="dialog"><button>Back to editing</button></form></dialog></body></html>
+<p id="draft-completeness" class="draft-completeness" role="status" hidden></p>
+<div id="message" hidden><p id="status" role="status" aria-live="polite">Loading content…</p><button class="compact" data-icon="close" id="hide-message" aria-label="Dismiss message"></button></div>
+<div class="desk">
+ <button id="shade" hidden aria-label="Close outline" tabindex="-1"></button>
+ <aside id="outline" aria-label="Website outline">
+  <label class="search"><span data-icon="search"></span><input id="find" type="search" placeholder="Find on site" aria-label="Find on site" autocomplete="off"><kbd>⌘ K</kbd></label>
+  <div class="tree-scroll">
+   <div class="overline"><span id="outline-title">Pages</span><button id="fold" title="Collapse all" aria-label="Collapse all" data-icon="fold" class="compact"></button></div>
+   <nav id="tree" aria-label="Pages"></nav>
+  </div>
+  <div class="assets"><div class="overline">Manage</div><nav id="editor-nav" aria-label="Site settings"></nav></div>
+ </aside>
+ <main id="editor-page">
+  <div id="canvas-toolbar">
+   <div class="where"><div id="canvas-parents"></div><strong id="canvas-selection"></strong><span id="tip">Click text to edit</span></div>
+   <div class="context">
+    <button id="text-link" data-icon="links" aria-label="Link text" title="Link text (⌘K)" hidden><span>Link</span></button>
+    <button id="new-entry" data-icon="plus" hidden><span>Add</span></button>
+    <button id="organize" data-icon="grid" hidden>Photos</button>
+    <button id="edit-details" data-icon="sliders" title="Edit details" aria-label="Edit details"><span>Details</span></button>
+    <div class="menu-wrap">
+     <button id="insert" data-menu="insert-list" data-icon="plus" aria-expanded="false">Add</button>
+     <div class="menu" id="insert-list" hidden>
+      <button id="add-entry"></button><button id="add-role"></button><button id="add-text">Add paragraph</button><button id="add-linked">Add linked text</button><button id="add-image"></button><button id="add-content">More content…</button>
+     </div>
+    </div>
+    <div class="menu-wrap" id="arrange">
+     <button class="compact" data-icon="dots" data-menu="arrange-list" title="Arrange or remove" aria-label="Arrange or remove" aria-expanded="false"></button>
+     <div class="menu" id="arrange-list" hidden>
+      <button id="move-up" data-icon="up">Move up</button><button id="move-down" data-icon="down">Move down</button><hr>
+      <button id="remove-selection" class="danger" data-icon="trash">Remove</button>
+     </div>
+    </div>
+   </div>
+   <select hidden id="canvas-outline" aria-label="Outline"></select><p id="canvas-hint" hidden></p>
+  </div>
+  <div id="page-wrap"><p id="preview-status" hidden></p>
+   <iframe id="preview" title="Portfolio draft" sandbox="allow-scripts allow-same-origin allow-popups allow-downloads"></iframe>
+  </div>
+ </main>
+</div>
+<div id="dismiss-panel" hidden></div>
+<aside id="fields" aria-label="Details" hidden></aside>
+<dialog id="publish-dialog"><h2>Sign in to publish</h2><div id="publish-message"><p>Publishing is available in the production editor. Changes here stay in this browser.</p></div><button id="confirm-publish" class="primary" hidden>Publish reviewed draft</button><form method="dialog"><button>Back to editing</button></form></dialog>
+</body></html>

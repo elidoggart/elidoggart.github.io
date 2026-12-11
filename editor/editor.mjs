@@ -16,6 +16,8 @@ import {itemName} from './friendly.mjs';
 import {editorData,validateDraft,readTemplateIDs,templateMetadata,unfinishedEntries} from './templates.mjs';
 import {draftKey,getImages,putImage,optimizeImage,makeZip,readZip} from './drafts.mjs';
 const $=s=>document.querySelector(s),clone=structuredClone;
+const studio=document.body.classList.contains('studio');
+let desk,autoTimer;
 const publishedCacheKey='eli-portfolio-published-cache';
 let data,baseline,active='work',saved='',history=[],future=[],prior='',changeTimer,previewTimer,revision=0,draftRevision=0,urls=new Map(),images=new Map(),busy=0;
 let knownRemote=null;
@@ -30,7 +32,11 @@ $('#popout-preview')?.addEventListener('click',()=>{popout.open();updatePreview(
 const setupTitle=$('#publish-dialog h2').textContent,setupMessage=$('#publish-message').innerHTML;
 async function loadJSON(path,timeout){const controller=new AbortController();let timer;try{return await Promise.race([(async()=>{const response=await fetch(path,{signal:controller.signal});if(!response.ok)throw Error('The website could not return the requested content.');return response.json();})(),new Promise((_,reject)=>{timer=setTimeout(()=>{controller.abort();reject(Error('The connection timed out.'));},timeout);})]);}finally{clearTimeout(timer);}}
 function showSetup(){const enabled=publishingReady(publishing,location.origin);$('#publish-dialog h2').textContent=enabled?'Sign in to publish':setupTitle;if(enabled)$('#publish-message').replaceChildren(element('p',{text:'Sign in with GitHub, load or save the current public draft, then review it before publishing. Your local draft remains available.'}));else $('#publish-message').innerHTML=setupMessage;$('#confirm-publish').hidden=true;$('#publish-dialog').showModal();}
-const status=(message,error=false)=>{$('#status').textContent=message;$('#status').classList.toggle('error',error);updateSaveState();checkpoint();};
+const status=(message,error=false)=>{$('#status').textContent=message;$('#status').classList.toggle('error',error);
+ if(studio){
+  if(!desk)$('#message').hidden=!error;
+  else desk.notify(message,error);
+ }updateSaveState();checkpoint();};
 function checkpoint(){
  if(!recoveryReady||!recovery)return;
  try{const raw=JSON.stringify(data);if(raw===saved){recovery.clear();recoveryRaw='';return;}if(raw===recoveryRaw)return;
@@ -41,9 +47,9 @@ function checkpoint(){
 function lockEditing(label){
  if(operation)return false;operation=label;
  operationControls=[...document.querySelectorAll('#save,#publish,#load-remote,#signin,#logout,#undo,#redo,#import,#editor-section,#open-preview,#popout-preview,#export,#open-stats')].map(node=>[node,node.disabled]);
- operationControls.forEach(([node])=>{node.disabled=true;});document.querySelectorAll('#fields,#editor-nav,#preview,#canvas-toolbar,.preview-tools,.recovery-copies').forEach(node=>{node.inert=true;});return true;
+ operationControls.forEach(([node])=>{node.disabled=true;});document.querySelectorAll('#fields,#editor-nav,#preview,#canvas-toolbar,.preview-tools,#outline,#canvas-preview,.recovery-copies').forEach(node=>{node.inert=true;});return true;
 }
-function unlockEditing(){operation='';operationControls.forEach(([node,disabled])=>{node.disabled=disabled;});operationControls=[];document.querySelectorAll('#fields,#editor-nav,#preview,#canvas-toolbar,.preview-tools,.recovery-copies').forEach(node=>{node.inert=false;});if(friendly&&!publishingReady(publishing,location.origin))$('#publish').disabled=true;updateButtons();}
+function unlockEditing(){operation='';operationControls.forEach(([node,disabled])=>{node.disabled=disabled;});operationControls=[];document.querySelectorAll('#fields,#editor-nav,#preview,#canvas-toolbar,.preview-tools,#outline,#canvas-preview,.recovery-copies').forEach(node=>{node.inert=false;});if(friendly)$('#publish').disabled=!publishingReady(publishing,location.origin);updateButtons();}
 // Uploaded asset paths contain a content hash, so existing bytes and their URL
 // can be reused when a backup or GitHub draft brings back the same file.
 const verifiedAssets=new Set();
@@ -60,13 +66,24 @@ async function prepareImage(file,{signal}={}){
   return await (signal?Promise.race([task,new Promise((_,reject)=>{stop=()=>reject(new DOMException('Image upload cancelled','AbortError'));signal.addEventListener('abort',stop,{once:true});})]):task);
  }finally{if(stop)signal.removeEventListener('abort',stop);busy--;}
 }
-function updateSaveState(){if(!friendly||!data)return;const dirty=JSON.stringify(data)!==saved;$('#draft-state').textContent=dirty?'Unsaved changes':'Saved in this browser';$('#draft-state').classList.toggle('unsaved',dirty);const missing=unfinishedEntries(data,templateIDs);const note=$('#draft-completeness');note.hidden=!missing.length;note.textContent=missing.length+' unfinished '+(missing.length===1?'item':'items')+'. Fill in the name and summary before publishing. Save Draft keeps your unfinished work.';}
+function updateSaveState(){if(!friendly||!data)return;const dirty=JSON.stringify(data)!==saved;$('#draft-state').textContent=studio?(dirty?'Unsaved':'Saved locally'):dirty?'Unsaved changes':'Saved in this browser';$('#draft-state').classList.toggle('unsaved',dirty);const missing=unfinishedEntries(data,templateIDs);const note=$('#draft-completeness');note.hidden=!missing.length;note.textContent=missing.length+' unfinished '+(missing.length===1?'item':'items')+'. Fill in the name and summary before publishing. Save Draft keeps your unfinished work.';}
 function valid(){
  const errors=friendly?validateDraft(data,templateIDs):validate(data);const root=$('#fields');showErrors(root,errors);root.querySelector('.validation')?.remove();
  if(errors.length){const list=element('ul');for(const error of errors.slice(0,8))list.append(element('li',{},functional?element('button',{type:'button',class:'error-link',text:describeError(error,data,true),onclick:()=>revealError(error)}):describeError(error,data,friendly)));root.prepend(element('div',{class:'validation',role:'alert'},element('strong',{text:'Check these fields before publishing. Save Draft keeps your unfinished edits:'}),list));}
  return errors;
 }
+// Autosaves never publish, write to GitHub or accept another tab's overwrite prompt.
+function scheduleSave(){
+ if(!studio)return;
+ clearTimeout(autoTimer);
+ autoTimer=setTimeout(()=>{
+  if(JSON.stringify(data)===saved)return;
+  if(busy||operation||saving){scheduleSave();return;}
+  save({localOnly:true,auto:true});
+ },1000);
+}
 function changed(options={}){
+ scheduleSave();
  clearTimeout(changeTimer);changeTimer=setTimeout(()=>{history.push(prior);if(history.length>40)history.shift();future=[];prior=JSON.stringify(data);updateButtons();},350);
  revision++;updateButtons();status(remote?.isConnected()?'Unsaved changes. Save Draft to keep them locally and on the public GitHub draft.':'Unsaved changes. Save Draft to keep them in this browser.');clearTimeout(previewTimer);if(options.repaint!==false||popout.isOpen())previewTimer=setTimeout(updatePreview,700);
  popout.pending();
@@ -75,9 +92,12 @@ function settleHistory(){if(changeTimer){clearTimeout(changeTimer);changeTimer=n
 function updateButtons(){$('#undo').disabled=!!operation||!history.length&&!(changeTimer&&prior!==JSON.stringify(data));$('#redo').disabled=!!operation||!future.length;updateSaveState();}
 function form(){
  if(functional&&forms?.render(active))return;
- const root=$('#fields');root.replaceChildren();if(visual)root.append(element('button',{class:'close-fields',text:'Close details',onclick:()=>{root.hidden=true;$('#edit-details')?.focus();}}));
- if(visual&&fieldSelection&&at(data,fieldSelection.path)){const value=at(data,fieldSelection.path);root.append(element('h2',{text:'Edit '+(fieldSelection.kind==='site'?'site & contact':fieldSelection.kind==='education'?'education':itemName(value))}));if(selectionForm(root.appendChild(element('div')),fieldSelection,data,changed))return;}
+ const root=$('#fields');
+ if(studio&&root.hidden)return;
+ root.replaceChildren();if(visual)root.append(element('button',{class:'close-fields',text:studio?'Done':'Close details',onclick:()=>{root.hidden=true;if(studio){desk.closePanel();return;}$('#edit-details')?.focus();}}));
+ if(visual&&fieldSelection&&at(data,fieldSelection.path)){const value=at(data,fieldSelection.path);root.append(element('h2',{text:'Edit '+(fieldSelection.kind==='site'?'site & contact':fieldSelection.kind==='education'?'education':itemName(value))}));if(selectionForm(root.appendChild(element('div')),fieldSelection,data,changed)){if(studio)desk.panel(root,fieldSelection);return;}}
  const heading=element('h2',{text:active==='site'?'Site & contact':active==='media'?'Image library':friendly&&active==='resources'?'Links & downloads':active[0].toUpperCase()+active.slice(1)});root.append(heading);
+ if(studio)desk.panel(root,{path:active,kind:active});
  if(active==='resume'){
   resumeForm(root,{friendly,site:data.site,url:src=>urls.get(src)||'../'+src,onChange:changed,status,setBusy:value=>{busy+=value?1:-1;},onAccept:async candidate=>{
    await putImage(candidate.src,candidate.blob);cacheAsset(candidate.src,candidate.blob);
@@ -111,20 +131,46 @@ function resourceField({key,value,path,set}){
  }})),element('p',{class:'help',text:'Certificates and reports: PDF, up to 5 MB and 20 pages. Add or select this link in a job, project or skill group to show it on your website.'}));
  return host;
 }
+// Drafts made before page paragraphs existed inherited those links from the template.
+function upgradePages(value){
+ for(const section of value.sections){
+  if(section.blocks===undefined){
+   const original=baseline?.sections.find(s=>s.id===section.id);
+   if(original?.blocks)section.blocks=clone(original.blocks);
+  }
+ }
+ return value;
+}
 function updatePreview(){
  clearTimeout(previewTimer);const errors=valid();
  if(errors.length){popout.invalid();if(!$('#preview').srcdoc)$('#preview').srcdoc=render(baseline,{base:new URL('../',location.href).href});status(friendly?'Before publishing, please check: '+describeError(errors[0],data,true)+' Save Draft keeps your unfinished edits.':`${errors.length} validation issue${errors.length===1?'':'s'}: ${describeError(errors[0],data)}`,true);$('#preview-status').textContent='Showing the last valid preview. Fix validation errors to update it.';return;}
+ if(studio&&$('#status').textContent.startsWith('Before publishing'))$('#message').hidden=true;
  popout.update();
- const renderRevision=revision,iframe=$('#preview');let route=functional&&['work','projects','skills','passions'].includes(active)?'#'+active:'#work',open=[],scroll=0;
+ const renderRevision=revision,iframe=$('#preview');desk?.beforeRefresh();let route=functional&&['work','projects','skills','passions'].includes(active)?'#'+active:'#work',open=[],scroll=0;
  // A second edit can arrive while srcdoc is still loading. Preserve the last
  // usable view instead of reading the temporary, collapsed replacement DOM.
  if(previewRendering&&previewViewState){if(!functional)route=previewViewState.route;open=previewViewState.open;scroll=previewViewState.scroll;}
- else try{if(!functional)route=iframe.contentWindow.location.hash||route;open=[...iframe.contentDocument.querySelectorAll('[data-expand][aria-expanded=true]')].map(x=>x.dataset.expand);scroll=iframe.contentWindow.scrollY;}catch{}
+ else try{if(studio)route='#'+(iframe.contentDocument.querySelector('.view:not([hidden])')?.dataset.view||'work');else if(!functional)route=iframe.contentWindow.location.hash||route;open=[...iframe.contentDocument.querySelectorAll('[data-expand][aria-expanded=true]')].map(x=>x.dataset.expand);scroll=iframe.contentWindow.scrollY;}catch{}
  previewViewState={route,open,scroll};previewRendering=true;
- iframe.onload=()=>{if(revision!==renderRevision){updatePreview();return;}const focused=document.activeElement;try{const doc=iframe.contentDocument,win=iframe.contentWindow;const section=route.slice(1).split('/')[0];if(section!=='work')doc.querySelector(`nav [data-section="${section}"]`)?.click();open.forEach(id=>{const btn=[...doc.querySelectorAll('[data-expand]')].find(b=>b.dataset.expand===id);if(btn?.getAttribute('aria-expanded')==='false')btn.click();});win.requestAnimationFrame(()=>win.scrollTo(0,scroll));if(canvas)canvas.bind();}catch(e){if(canvas)status('The editor could not display this change. Try Undo or reload your saved draft.',true);}finally{previewRendering=false;if(focused&&focused!==iframe&&focused!==document.body)focused.focus({preventScroll:true});}};
+ iframe.onload=()=>{if(revision!==renderRevision){updatePreview();return;}const focused=document.activeElement;try{const doc=iframe.contentDocument,win=iframe.contentWindow;const section=route.slice(1).split('/')[0];if(section!=='work')doc.querySelector(`nav [data-section="${section}"]`)?.click();open.forEach(id=>{const btn=[...doc.querySelectorAll('[data-expand]')].find(b=>b.dataset.expand===id);if(btn?.getAttribute('aria-expanded')==='false')btn.click();});win.requestAnimationFrame(()=>{win.scrollTo(0,scroll);desk?.afterRefresh(doc);});if(canvas)canvas.bind();}catch(e){if(studio)console.error(e);if(canvas)status('The editor could not display this change. Try Undo or reload your saved draft.',true);}finally{previewRendering=false;if(focused&&focused!==iframe&&focused!==document.body)focused.focus({preventScroll:true});}};
  iframe.srcdoc=render(friendly?editorData(data,templateIDs,{visitor:functional||canvas?.isPreview()}):data,{base:new URL('../',location.href).href,mediaURL:src=>urls.get(src)||src});$('#preview-status').textContent='Preview is up to date. Navigate and expand entries inside it.';
 }
 function revealError(error){
+ if(studio){
+  // Restore a partially filled draft directly in its own settings pane.
+  const path=error.path.replace(/^portfolio\./,'');
+  if(path.startsWith('resources')) active='resources';
+  else if(path.startsWith('site.resume'))active='resume';
+  else if(path==='site'||path.startsWith('site.'))active='site';
+  else if(path.startsWith('education'))active='education';
+  else{
+   const owner=path.match(/^(sections\[\d+\](?:\.entries\[\d+\])?(?:\.roles\[\d+\])?(?:\.blocks\[\d+\])*(?:\.images?\[\d+\]|\.image)?)/)?.[1];
+   if(owner){
+    const kind=/\.image(?:s?\[\d+\])?$/.test(owner)?'image':owner.includes('.blocks')?'block':owner.includes('.roles')?'role':owner.includes('.entries')?'entry':'section';
+    fieldSelection={path:owner,kind};$('#fields').hidden=false;form();valid();return;
+   }
+  }
+ }
  if(visual){fieldSelection=null;$('#fields').hidden=false;}
  const part=error.path.match(/^portfolio\.(sections\[(\d+)\]|site|education|resources)/);if(part)active=part[2]!==undefined?data.sections[Number(part[2])].id:part[1];forms?.openPath(error.path);if(functional)$('#editor-section').value=active;form();valid();
  $('#editor-nav').querySelectorAll('button').forEach(b=>{if(b.dataset.group===active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});
@@ -143,14 +189,14 @@ async function save(options={}){
  const blocked=['#publish','#load-remote','#import'].map(selector=>[$(selector),$(selector).disabled]);blocked.forEach(([node])=>{node.disabled=true;});
  const button=$('#save');button.disabled=true;button.textContent='Saving…';
  try{
-  const result=navigator.locks?await navigator.locks.request('portfolio-draft',{ifAvailable:true},lock=>{if(lock)return saveLocked();status('Another editor tab is saving a draft. Wait for it to finish, then click Save Draft again, or Download backup to keep this version. Your edits are still here.',true);return false;}):await saveLocked();
+  const result=navigator.locks?await navigator.locks.request('portfolio-draft',{ifAvailable:true},lock=>{if(lock)return saveLocked(options.auto);status('Another editor tab is saving a draft. Wait for it to finish, then click Save Draft again, or Download backup to keep this version. Your edits are still here.',true);return false;}):await saveLocked(options.auto);
   if(result&&!options.localOnly&&remote?.isConnected()&&remoteAdopted){const snapshot=JSON.parse(saved);if(!validate(snapshot).length&&!unfinishedEntries(snapshot,templateIDs).length&&!missingDraftAssets(snapshot,baseline,images).length){
    try{const result=await remote.saveDraft(snapshot,images);showDraft(result);knownRemote={published:remoteState.publishedHead,draft:result.head};await rememberRemoteVersion();status(JSON.stringify(data)!==saved?'The earlier version is saved locally and on GitHub. You have newer unsaved edits; click Save Draft again.':'Draft saved to a public GitHub branch. The live site has not changed.'+(result.warning?' '+result.warning:''));}
    catch(e){status('The earlier version is saved locally. '+e.message+(JSON.stringify(data)!==saved?' You also have newer unsaved edits; click Save Draft again.':''),true);}
   }}
   return result;
  }
- finally{saving=false;blocked.forEach(([node,disabled])=>{node.disabled=disabled;});button.disabled=!!operation;button.textContent='Save Draft';}
+ finally{saving=false;blocked.forEach(([node,disabled])=>{node.disabled=disabled;});button.disabled=!!operation;button.textContent=studio?'Save draft':'Save Draft';}
 }
 // Update only the revision witness of the snapshot that was actually sent.
 // Do not save edits made during the request or overwrite another tab's save.
@@ -162,11 +208,12 @@ async function rememberRemoteVersion(){
  };
  if(navigator.locks)await navigator.locks.request('portfolio-draft',{ifAvailable:true},lock=>{if(lock)remember();});else remember();
 }
-async function saveLocked(){
+async function saveLocked(auto=false){
  settleHistory();
  if(busy){status('Wait for the file operation to finish.',true);return;}
  const errors=valid(),structural=validateLocalDraft(data);if(structural.length){status('Draft could not be saved: '+describeError(structural[0],data,friendly),true);return;}
  try{const current=localStorage.getItem(draftKey);if(current&&JSON.parse(current).draftRevision!==draftRevision){
+   if(auto){status('Another tab saved a different draft. Autosave paused. Use Save draft to review your options.',true);return;}
    if(!await confirmChange('Another tab saved a draft','Continue with the edits in this tab? A recovery copy of the other saved version will be kept in this browser. Cancel keeps both versions unchanged.','Use this tab’s edits')){status('Save cancelled. Your edits remain in this tab. Download backup keeps a separate copy.');return;}
    if(localStorage.getItem(draftKey)!==current)throw Error('Another tab changed the draft again. Close the other editor tab and retry.');
    localStorage.setItem('portfolio-before-local-overwrite',current);
@@ -174,8 +221,10 @@ async function saveLocked(){
   const snapshot=clone(data),json=JSON.stringify({portfolio:snapshot,knownRemote,draftRevision:crypto.randomUUID(),savedAt:new Date().toISOString(),...(friendly?{editor:templateMetadata(snapshot,templateIDs)}:{})});localStorage.setItem(draftKey,json);draftRevision=JSON.parse(json).draftRevision;saved=JSON.stringify(snapshot);const unfinished=friendly&&unfinishedEntries(data,templateIDs).length;
   try{for(const copy of recovery?.list()||[])if(JSON.stringify(copy.value.portfolio)===saved)recovery.discard(copy);}catch{}
   const missing=missingDraftAssets(snapshot,baseline,images);
-  if(errors.length&&!operation){if(functional)revealError(errors[0]);if(visual){fieldSelection=canvas.recordForPath(errors[0].path)||canvas.selection();form();valid();$('#fields').hidden=false;$('#fields').querySelector('[aria-invalid=true]')?.focus();}}
-  status(errors.length?'Draft saved in this browser, including unfinished edits. Before publishing: '+describeError(errors[0],snapshot,friendly):unfinished?'Draft saved in this browser, including unfinished items. Fill in their names and summaries before publishing.':'Draft saved in this browser. Nothing has been published.');
+  if(errors.length&&!operation&&!auto){if(functional)revealError(errors[0]);if(studio){revealError(errors[0]);}else if(visual){fieldSelection=canvas.recordForPath(errors[0].path)||canvas.selection();form();valid();$('#fields').hidden=false;$('#fields').querySelector('[aria-invalid=true]')?.focus();}}
+  // Autosave updates the header without replacing a pending sign-in or error message.
+  if(auto){updateSaveState();checkpoint();}
+  else status(errors.length?'Draft saved in this browser, including unfinished edits. Before publishing: '+describeError(errors[0],snapshot,friendly):unfinished?'Draft saved in this browser, including unfinished items. Fill in their names and summaries before publishing.':'Draft saved in this browser. Nothing has been published.');
   if(missing.length){status('Your text is saved in this browser, but '+missing.length+' uploaded file(s) are missing. Upload them again or use Load saved version to recover them from GitHub.',true);return true;}if(unfinished||errors.length)return true;
   return true;
  }catch(e){status(e?.name==='QuotaExceededError'||e?.name==='SecurityError'?storageMessage():e.message||storageMessage(),true);}
@@ -191,8 +240,8 @@ async function download(){
 $('#save').onclick=()=>save();$('#export').onclick=()=>download().catch(e=>status('Backup could not be downloaded. '+e.message,true));$('#publish').onclick=reviewPublish;$('#refresh').onclick=updatePreview;
 if(functional){$('#open-preview').onclick=()=>{settleHistory();updatePreview();$('#website-preview').showModal();};$('#close-preview').onclick=()=>$('#website-preview').close();}
 $('#viewport').onchange=e=>$('#preview').classList.toggle('mobile',e.target.value==='mobile');
-$('#undo').onclick=()=>{settleHistory();if(!history.length)return;future.push(JSON.stringify(data));data=JSON.parse(history.pop());prior=JSON.stringify(data);revision++;updateButtons();form();updatePreview();status('Undid the last change. Save Draft to retain this version.');};
-$('#redo').onclick=()=>{if(!future.length)return;history.push(JSON.stringify(data));data=JSON.parse(future.pop());prior=JSON.stringify(data);revision++;updateButtons();form();updatePreview();status('Restored the next change.');};
+$('#undo').onclick=()=>{settleHistory();if(!history.length)return;future.push(JSON.stringify(data));data=JSON.parse(history.pop());prior=JSON.stringify(data);revision++;scheduleSave();updateButtons();form();updatePreview();status('Undid the last change. Save Draft to retain this version.');};
+$('#redo').onclick=()=>{if(!future.length)return;history.push(JSON.stringify(data));data=JSON.parse(future.pop());prior=JSON.stringify(data);revision++;scheduleSave();updateButtons();form();updatePreview();status('Restored the next change.');};
 $('#import').onchange=async e=>{const file=e.target.files[0];if(!file)return;if(busy||saving||operation){e.target.value='';status('Wait for the current save or upload to finish, then restore your backup.',true);return;}lockEditing('restore');try{
  if(file.size>100_000_000)throw Error('Draft package is too large.');let next,files,wrapper,nextTemplates;
  if(/\.zip$/i.test(file.name)){files=await readZip(file);wrapper=JSON.parse(await files.get('content/portfolio.json').text());next=wrapper.portfolio;}
@@ -208,7 +257,7 @@ $('#import').onchange=async e=>{const file=e.target.files[0];if(!file)return;if(
   const bitmap=await createImageBitmap(blob);const record=next.media.find(m=>m.src===p);const ok=record&&bitmap.width===record.width&&bitmap.height===record.height&&bitmap.width<=2400&&bitmap.height<=2400;bitmap.close();if(!ok)throw Error('Image dimensions do not match the draft.');
   await putImage(p,blob);cacheAsset(p,blob);
  }
- settleHistory();history.push(JSON.stringify(data));data=next;for(const id of nextTemplates)templateIDs.add(id);prior=JSON.stringify(data);future=[];revision++;form();updateButtons();updatePreview();status(wrapper.recoveryOnly?'Text recovered. Save Draft to keep it. Missing images or PDFs must be uploaded again before publishing.':friendly?'Backup restored. Save Draft to keep it in this browser.':'Imported draft. Save Draft to keep it in this browser.');
+ settleHistory();history.push(JSON.stringify(data));data=upgradePages(next);for(const id of nextTemplates)templateIDs.add(id);prior=JSON.stringify(data);future=[];revision++;form();updateButtons();updatePreview();status(wrapper.recoveryOnly?'Text recovered. Save Draft to keep it. Missing images or PDFs must be uploaded again before publishing.':friendly?'Backup restored. Save Draft to keep it in this browser.':'Imported draft. Save Draft to keep it in this browser.');
  }catch(err){status(friendly?'Backup could not be restored. Your current draft is unchanged. '+(err instanceof SyntaxError?'Choose a backup downloaded from this editor.':/assets\/|stable filename|dimensions|WebP format/.test(err.message)?'The backup contains an incomplete or damaged image. Try the original backup file.':err.message):'Import failed: '+err.message,true);}finally{e.target.value='';unlockEditing();}};
 window.addEventListener('beforeunload',event=>{checkpoint();if(operation||saving||busy||data&&JSON.stringify(data)!==saved){event.preventDefault();event.returnValue='';}});
 window.addEventListener('pagehide',checkpoint);document.addEventListener('visibilitychange',()=>{if(document.hidden)checkpoint();});
@@ -216,6 +265,11 @@ window.addEventListener('storage',event=>{if(event.key===draftKey)status('Anothe
 try{
  lockEditing('loading');
  try{publishing=await loadJSON('publishing.json',5000);}catch{}if(publishingReady(publishing,location.origin))publication.resume();$('#signin').textContent=publishingReady(publishing,location.origin)?'Sign in with GitHub':'GitHub setup';
+ if(studio&&publishingReady(publishing,location.origin)){
+  $('.environment').textContent='Draft';
+  $('#signin').hidden=false;
+  $('#mode-label').textContent='Draft';
+ }
  if(publishingReady(publishing,location.origin))$('#publish-note').textContent='Click Publish when you are ready. It handles sign-in, saving and checks, then asks you to confirm.';
  if(friendly&&!publishingReady(publishing,location.origin)){$('#signin').hidden=true;$('#publish').disabled=true;$('#publish').title='Publishing is available at https://www.elidoggart.com/editor/.';$('#mode-label').textContent='Local preview';$('#publish-note').textContent='Save Draft keeps your work in this browser. The live website stays unchanged. To publish, open the editor at www.elidoggart.com.';}
  let cachedPublication=false;
@@ -223,7 +277,7 @@ try{
  catch(error){let cached;try{cached=JSON.parse(localStorage.getItem(publishedCacheKey));}catch{}if(!cached||validate(cached.portfolio).length)throw error;baseline=cached.portfolio;cachedPublication=true;}
  data=clone(baseline);
  let local;try{local=loadLocalDraft(localStorage,readableDraft);}catch{local={warning:'Browser draft storage is unavailable. Download backup to keep your edits.'};}
- if(local.stored){const stored=local.stored;knownRemote=stored.knownRemote||null;templateIDs=friendly?readTemplateIDs(stored.editor):new Set();data=stored.portfolio;draftRevision=stored.draftRevision;status('Restored the draft saved in this browser. Nothing has been published.');}
+ if(local.stored){const stored=local.stored;knownRemote=stored.knownRemote||null;templateIDs=friendly?readTemplateIDs(stored.editor):new Set();data=upgradePages(stored.portfolio);draftRevision=stored.draftRevision;status('Restored the draft saved in this browser. Nothing has been published.');}
  else status(friendly?'Ready to edit. Save Draft keeps your changes on this computer.':'Ready. Changes stay in this browser until you save or export.');
  if(local.warning){const notice=element('p',{class:'notice',role:'alert',text:local.warning});if(local.recovery){notice.append(' ',element('button',{type:'button',text:'Download recovery copy',onclick:()=>{const url=URL.createObjectURL(new Blob([local.recovery],{type:'application/json'}));element('a',{href:url,download:'portfolio-draft-recovery.json'}).click();setTimeout(()=>URL.revokeObjectURL(url),10000);}}));}$('.notice').after(notice);}
  if(cachedPublication)$('.notice').after(element('p',{class:'notice',role:'alert',text:'The latest website content could not be loaded. You can keep editing your saved draft using the last downloaded website copy. Some images may be unavailable until you reconnect. Publish will check GitHub for newer changes.'}));
@@ -235,8 +289,14 @@ try{
   const button=element('button',{text:key==='site'?'Site & contact':friendly&&key==='media'?'Images':friendly&&key==='resources'?'Links & downloads':key[0].toUpperCase()+key.slice(1),'aria-current':key===active?'page':undefined,onclick:()=>{settleHistory();fieldSelection=null;if(visual)$('#fields').hidden=false;active=key;$('#editor-nav').querySelectorAll('button').forEach(b=>b.removeAttribute('aria-current'));button.setAttribute('aria-current','page');if(functional)$('#editor-section').value=key;form();}});button.dataset.group=key;$('#editor-nav').append(button);if(functional)$('#editor-section').append(element('option',{value:key,text:button.textContent}));
  }
  if(functional)$('#editor-section').onchange=event=>$('#editor-nav').querySelector('[data-group="'+event.target.value+'"]').click();
+ if(studio){
+  desk=(await import('./studio.mjs')).createStudio({getData:()=>data,api:()=>canvas,changed,settle:settleHistory,refresh:updatePreview,status,
+   valid:()=>!validateDraft(data,templateIDs).length,
+   showIssue:()=>{const error=validateDraft(data,templateIDs)[0];if(error)revealError(error);},uploadImage:{url:src=>urls.get(src)||'../'+src,add:prepareImage}});
+ }
  if(visual){
-  canvas=createCanvas({iframe:$('#preview'),getData:()=>data,isTemplate:id=>templateIDs.has(id),markTemplate:id=>templateIDs.add(id),changed,refresh:updatePreview,settle:settleHistory,status,showFields:record=>{fieldSelection=['resume','resources'].includes(record.kind)?null:record;if(['resume','resources'].includes(record.kind))active=record.kind;$('#fields').hidden=false;form();$('#fields').querySelector('input:not([readonly]),textarea,select')?.focus();},uploadImage:{url:src=>urls.get(src)||'../'+src,add:prepareImage}});
+  canvas=createCanvas({desk,iframe:$('#preview'),getData:()=>data,isTemplate:id=>templateIDs.has(id),markTemplate:id=>templateIDs.add(id),changed,refresh:updatePreview,settle:settleHistory,status,showFields:record=>{fieldSelection=['resume','resources'].includes(record.kind)?null:record;if(['resume','resources'].includes(record.kind))active=record.kind;$('#fields').hidden=false;form();
+   if(!studio||record.kind==='entry'&&!at(data,record.path)?.title)$('#fields').querySelector('input:not([readonly]),textarea,select')?.focus();},uploadImage:{url:src=>urls.get(src)||'../'+src,add:prepareImage}});
  }
  if(functional)forms=createForms({root:$('#fields'),getData:()=>data,changed,settle:settleHistory,status,markTemplate:id=>templateIDs.add(id),uploadImage:{url:src=>urls.get(src)||'../'+src,add:prepareImage}});
  form();updatePreview();updateSaveState();
@@ -251,7 +311,7 @@ function showRecoveries(){
  for(const copy of copies){const row=element('div',{class:'recovery-copy'}),done=()=>{row.remove();if(!body.children.length)box.remove();};
   row.append(element('p',{text:(copy.value.portfolio.site.name||'Untitled draft')+' · '+new Date(copy.value.savedAt).toLocaleString()}),element('button',{type:'button',text:'Restore recovered edits',onclick:async()=>{
    if(operation||busy||saving)return;if(JSON.stringify(data)!==saved&&!await confirmChange('Restore recovered edits?','Your current edits will remain available with Undo. Nothing will be published.','Restore edits'))return;
-   settleHistory();history.push(JSON.stringify(data));data=clone(copy.value.portfolio);for(const id of readTemplateIDs(copy.value.editor))templateIDs.add(id);prior=JSON.stringify(data);future=[];revision++;form();updateButtons();updatePreview();status('Recovered your edits. Review them and click Save Draft. Undo returns to the previous version.');done();
+   settleHistory();history.push(JSON.stringify(data));data=upgradePages(clone(copy.value.portfolio));for(const id of readTemplateIDs(copy.value.editor))templateIDs.add(id);prior=JSON.stringify(data);future=[];revision++;form();updateButtons();updatePreview();status('Recovered your edits. Review them and click Save Draft. Undo returns to the previous version.');done();
   }}),element('button',{type:'button',text:'Download recovery copy',onclick:()=>{const url=URL.createObjectURL(new Blob([copy.raw],{type:'application/json'}));element('a',{href:url,download:'portfolio-recovered-edits.json'}).click();setTimeout(()=>URL.revokeObjectURL(url),10000);status('Recovered text downloaded. Uploaded files stay in this browser; restore the copy and use Download backup to include them.');}}),element('button',{type:'button',text:'Dismiss for now',onclick:()=>{row.remove();if(!body.children.length)box.remove();}}));body.append(row);
  }
 }
@@ -282,7 +342,7 @@ async function adoptRemote(state,load){
   // Keep the displaced draft and its uploaded assets recoverable locally and with Undo.
   localStorage.setItem('portfolio-before-github-load',JSON.stringify({portfolio:data,editor:templateMetadata(data,templateIDs),savedAt:new Date().toISOString()}));
   const assets=await remote.media(next,state.draft?.head||state.publishedHead);for(const [src,blob]of assets){await putImage(src,blob);cacheAsset(src,blob);}
-  settleHistory();history.push(JSON.stringify(data));data=structuredClone(next);templateIDs=new Set();prior=JSON.stringify(data);future=[];revision++;form();updateButtons();updatePreview();
+  settleHistory();history.push(JSON.stringify(data));data=upgradePages(structuredClone(next));templateIDs=new Set();prior=JSON.stringify(data);future=[];revision++;form();updateButtons();updatePreview();
  }
  remote.adopt(state);knownRemote=remoteVersion(state);baseline=structuredClone(state.published);remoteState=state;remoteAdopted=true;showDraft(state.draft);
 }

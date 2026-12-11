@@ -34,7 +34,7 @@ async function statsRoute(context, respond) {
   });
 }
 async function openSignedIn(page) {
-  await page.getByRole('button', {name: 'Stats', exact: true}).click();
+  await page.locator('#more').click(); await page.getByRole('button', {name: 'Stats', exact: true}).click();
   await page.getByRole('button', {name: 'Sign in with GitHub to view stats', exact: true}).click();
 }
 
@@ -42,7 +42,7 @@ test('Stats shares login, preserves unsaved edits, renders totals and clears on 
   await mockLogin(context); await statsRoute(context, (route, headers) => route.fulfill({json: report, headers}));
   await page.goto('/editor/');
   await page.getByRole('button', {name: 'Site & contact', exact: true}).click();
-  await page.getByRole('textbox', {name: 'Name', exact: true}).fill('Unsaved stats test');
+  await page.getByRole('textbox', {name: 'Name', exact: true}).fill('Unsaved stats test');await page.locator('.close-fields').click();
   await openSignedIn(page);
   const dialog = page.getByRole('dialog', {name: 'Website stats'});
   await expect(dialog.locator('.stats-card').first()).toHaveText('Visits12');
@@ -50,11 +50,11 @@ test('Stats shares login, preserves unsaved edits, renders totals and clears on 
   await expect(dialog.getByRole('table', {name: 'Work people open'})).toBeVisible();
   await dialog.screenshot({path: '.local/stats-desktop.png'});
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('textbox', {name: 'Name', exact: true})).toHaveValue('Unsaved stats test');
-  await expect(page.locator('#draft-state')).toHaveText('Unsaved changes');
+  await expect(page.frameLocator('#preview').locator('.name')).toHaveText('Unsaved stats test');
+  await expect(page.locator('#draft-state')).toHaveText('Saved locally');
   expect(await page.evaluate(() => [...Object.values(localStorage), ...Object.values(sessionStorage)].some(v => v.includes('inert-read-only') || v.includes('inert-github')))).toBe(false);
   await page.getByRole('button', {name: 'Sign out', exact: true}).click();
-  await page.getByRole('button', {name: 'Stats', exact: true}).click();
+  await page.locator('#more').click(); await page.getByRole('button', {name: 'Stats', exact: true}).click();
   await expect(dialog.locator('.stats-card')).toHaveCount(0);
   await expect(dialog.getByRole('button', {name: 'Sign in with GitHub to view stats'})).toBeVisible();
 });
@@ -83,14 +83,14 @@ test('failed stats can retry, empty ranges are honest, mobile fits and expired l
 test('cancelled Stats sign-in keeps the editor and unsaved work usable', async ({page, context}) => {
   await mockLogin(context, {cancel: true}); await page.goto('/editor/');
   await page.getByRole('button', {name: 'Site & contact', exact: true}).click();
-  await page.getByRole('textbox', {name: 'Name', exact: true}).fill('Keep this draft');
-  await page.getByRole('button', {name: 'Stats', exact: true}).click();
+  await page.getByRole('textbox', {name: 'Name', exact: true}).fill('Keep this draft');await page.locator('.close-fields').click();
+  await page.locator('#more').click(); await page.getByRole('button', {name: 'Stats', exact: true}).click();
   const popupPromise = page.waitForEvent('popup');
   await page.getByRole('button', {name: 'Sign in with GitHub to view stats'}).click();
   const popup = await popupPromise; await expect(popup.getByText('Mock sign-in cancellation')).toBeVisible(); await popup.close();
   await expect(page.getByRole('dialog', {name: 'Website stats'})).toContainText('Sign-in was not completed. Try again when ready.');
   await page.getByRole('button', {name: 'Back to editor'}).click();
-  await expect(page.getByRole('textbox', {name: 'Name', exact: true})).toHaveValue('Keep this draft');
+  await expect(page.frameLocator('#preview').locator('.name')).toHaveText('Keep this draft');
 });
 
 test('public LinkedIn link counts without blocking downloads or keyboard interactions, and previews send nothing', async ({page, context}) => {
@@ -116,7 +116,7 @@ test('public LinkedIn link counts without blocking downloads or keyboard interac
   expect(sent.map(e => e.source)).toEqual(['linkedin', 'linkedin', 'linkedin']);
   expect(sent.map(e => e.event)).toEqual(['visit', 'work', 'resume']);
   await page.goto('https://www.elidoggart.com/?preview=1'); await page.locator('[data-view="work"] [data-expand]').first().click();
-  await page.goto('/editor/'); await page.getByRole('button', {name: 'Preview website', exact: true}).click();
+  await page.goto('/editor/'); await page.locator('#canvas-preview').click();
   await page.frameLocator('#preview').locator('[data-view="work"] [data-expand]').first().click();
   expect(sent.length).toBe(3);
 });
