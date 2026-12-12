@@ -1,0 +1,11 @@
+{
+  "name": "portfolio-concerts",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-10-25",
+  "workers_dev": true,
+  "observability": {"enabled": false},
+  "vars": {"SITE_ORIGIN": "https://www.elidoggart.com"},
+  "ratelimits": [{"name":"SEARCH_LIMITER","namespace_id":"1002","simple":{"limit":30,"period":60}}],
+  "durable_objects": {"bindings":[{"name":"CONCERTS","class_name":"Concerts"}]},
+  "migrations": [{"tag":"v1","new_sqlite_classes":["Concerts"]}]
+}

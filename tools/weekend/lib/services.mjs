@@ -1,6 +1,7 @@
 import {cached,eightHours,exclusive,fingerprint,peek,readMany,remember} from './weather-store.mjs';
 import {coordinates,pointKey} from './geo.mjs';
 import {indoor} from './inside.mjs';
+import {concertQuery} from './concert-query.mjs';
 import {isSki,estimatedSnow,snowSource,snowByDay,tourCover} from './snow.mjs';
 import snapshot from './open.json' with {type:'json'};
 import reports from '../reports.json' with {type:'json'};
@@ -296,6 +297,24 @@ async function forecasts(places,dates,today){
     }
     return results;
   });
+}
+
+const preview=typeof location!=='undefined'&&['127.0.0.1','localhost'].includes(location.hostname);
+export const concertEndpoint=preview?'./concerts.json':typeof __CONCERT_ENDPOINT__==='string'?__CONCERT_ENDPOINT__:'';
+
+export async function concertListings({origin,dates,limit,rows},endpoint=concertEndpoint){
+  if(!endpoint)return null;
+  const data=await getJSON(endpoint+'?'+concertQuery(origin,dates,limit),30000);
+  const days=data.days.filter(d=>dates.includes(d.date)&&Array.isArray(d.events)&&Number.isFinite(d.checked));
+  if(!days.length)return null;
+  const nearby=days.flatMap(day=>day.events.filter(p=>p.kind==='music'&&p.date===day.date&&p.jambase&&
+      /^https:\/\//i.test(p.url)&&Number.isFinite(p.lat)&&Number.isFinite(p.lon)))
+    .map(p=>({...p,air:miles(origin,p)})).filter(p=>p.air<=limit+2);
+  const shows=nearby.length?await conditions(origin,dates,nearby,{limit}):[];
+  // A complete day with zero results must also supersede the snapshot.
+  const keep=rows.filter(p=>p.kind!=='music'||!days.some(day=>day.date===p.date));
+  return {rows:keep.concat(shows),stale:days.some(d=>d.stale),partial:days.length<dates.length,
+    checked:Math.min(...days.map(d=>d.checked))};
 }
 
 async function ticketmaster(origin,dates,limit){

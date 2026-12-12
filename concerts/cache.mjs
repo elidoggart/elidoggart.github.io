@@ -1,0 +1,132 @@
+import {provider} from './jambase.mjs';
+import {driveLimits} from '../tools/weekend/lib/concert-query.mjs';
+
+// One shared ceiling for all visitors, regions and event pages per JamBase billing month.
+export const monthlyCallLimit=900;
+const hour=3600000,day=24*hour;
+const eastern=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'});
+const dayNumber=date=>Date.parse(date+'T00:00:00Z')/day;
+
+// Re-evaluate on every visit so an old week-long entry expires sooner as
+// the date approaches. Calendar days match the Northeast date picker.
+export function freshness(daysAway){
+  return (daysAway>14?168:daysAway>7?72:daysAway>=2?24:6)*hour;
+}
+
+function parse(params,today){
+  const lat=Number(params.get('lat')),lon=Number(params.get('lon')),limit=Number(params.get('limit'));
+  const dates=[...new Set((params.get('dates')||'').split(','))].sort();
+  if(!Number.isInteger(lat-0.5)||!Number.isInteger(lon-0.5)||Math.abs(lat)>=90||Math.abs(lon)>=180||
+      !driveLimits.includes(limit)||!dates.length||dates.length>5)return;
+  for(const date of dates){
+    const n=dayNumber(date);
+    if(!Number.isInteger(n)||n<today||n>today+15||new Date(n*day).toISOString().slice(0,10)!==date)return;
+  }
+  return {lat,lon,dates,radius:limit+50,prefix:'region/'+lat+'/'+lon+'/'};
+}
+
+function missing(region,entries,now,today){
+  const groups=[];
+  for(const date of region.dates){
+    const existing=entries.get(region.prefix+date);
+    const covered=existing?.radius>=region.radius;
+    if(covered&&now-existing.checked<freshness(dayNumber(date)-today))continue;
+    const since=covered?existing.checked:0;
+    const radius=covered?existing.radius:region.radius;
+    const prev=groups.at(-1);
+    if(prev&&dayNumber(prev.dates.at(-1))+1===dayNumber(date)&&prev.radius===radius&&!!prev.since===!!since){
+      prev.dates.push(date);
+      prev.since=Math.min(prev.since,since);
+    }else groups.push({dates:[date],radius,since});
+  }
+  return groups;
+}
+
+// Reconcile account-wide usage once per refresh. Reserve before EVERY
+// billable page, even if it fails or the process stops before the next page.
+async function budget(api,store,now){
+  const local=await store.get('usage');
+  if(local?.end>now()&&local.used>=local.limit)throw Error('Budget exhausted');
+  const quota=await api.quota();
+  const start=Date.parse(quota.periodStart),end=Date.parse(quota.periodEnd);
+  if(!(start<=now()&&now()<end)||!Number.isSafeInteger(quota.usedCalls)||quota.usedCalls<0||
+      !Number.isSafeInteger(quota.quota)||quota.quota<1)throw Error('Usage unavailable');
+  // A delayed usage report or an adjusted billing anchor cannot return
+  // a reserved call to the pool while the previous period is still active.
+  const reserved=local?.end>now()?local.used:0;
+  const usage={start,end,limit:Math.min(monthlyCallLimit,quota.quota),
+    used:Math.max(quota.usedCalls,reserved)};
+  await store.put('usage',usage);
+  return async()=>{
+    if(now()>=end||usage.used>=usage.limit)throw Error('Budget exhausted');
+    usage.used++;
+    await store.put('usage',{...usage});
+  };
+}
+
+async function merge(store,region,entries,group,checked,{updates,replace}){
+  const writes={};
+  for(const date of group.dates){
+    const key=region.prefix+date;
+    const original=replace?[]:entries.get(key).events;
+    writes[key]={radius:group.radius,checked,events:original.filter(e=>!updates.has(e.id))};
+  }
+  // An identifier can move to another date. Evict its old occurrence even
+  // when that other day is fresh, without advancing that day's checkpoint.
+  for(const [key,value] of entries){
+    if(!writes[key]&&value.events.some(e=>updates.has(e.id))){
+      writes[key]={...value,events:value.events.filter(e=>!updates.has(e.id))};
+    }
+  }
+  for(const event of updates.values()){
+    if(event&&group.dates.includes(event.date))writes[region.prefix+event.date].events.push(event);
+  }
+  await store.put(writes);
+  for(const [key,value] of Object.entries(writes))entries.set(key,value);
+}
+
+export function concertCache({key,store,fetcher=fetch,now=Date.now}){
+  const api=provider(key,fetcher);
+  async function search(params){
+    if(!key)return {days:[]};
+    const time=now(),today=dayNumber(eastern.format(time));
+    const region=parse(params,today);
+    if(!region)return null;
+    const entries=await store.list({prefix:region.prefix});
+    const expired=[...entries.keys()].filter(k=>dayNumber(k.slice(-10))<today);
+    if(expired.length){
+      await store.delete(expired);
+      for(const k of expired)entries.delete(k);
+    }
+    const groups=missing(region,entries,time,today);
+    if(groups.length&&!((await store.get('retryAfter'))>time)){
+      try{
+        const reserve=await budget(api,store,now);
+        for(const group of groups){
+          const checked=now();
+          const changes=await api.events(region,group,reserve);
+          await merge(store,region,entries,group,checked,changes);
+        }
+      }catch{
+        // Preserve the last complete answer on outages, 429s and quota stops.
+        await store.put('retryAfter',now()+5*60000);
+      }
+    }
+    const days=[];
+    for(const date of region.dates){
+      const item=entries.get(region.prefix+date);
+      if(!item||item.radius<region.radius)continue;
+      days.push({date,checked:item.checked,events:item.events,
+        stale:now()-item.checked>=freshness(dayNumber(date)-today)});
+    }
+    return {days};
+  }
+  // One queue per store. Concurrent or overlapping misses re-read any
+  // finished pages before deciding whether there is still work to do.
+  let tail=Promise.resolve();
+  return params=>{
+    const result=tail.then(()=>search(params));
+    tail=result.catch(()=>{});
+    return result;
+  };
+}

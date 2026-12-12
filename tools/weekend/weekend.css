@@ -236,6 +236,10 @@ body:has(dialog[open]){overflow:hidden}
 .accumulation>div+div{border-left:1px solid var(--line);margin-left:12px;padding-left:12px}
 .accumulation b{font-size:17px;color:var(--ink)}
 .calendar-note a{color:var(--red)}
+.result:has(.show-link) .entry{padding-bottom:0}
+.show-link{display:inline-flex;align-items:center;gap:3px;margin-left:calc(var(--index) + 4px);padding:6px 0 11px;font-size:13px;color:var(--red);text-decoration:none}
+.show-link:hover{text-decoration:underline}
+.mobile-map .calendar-note{margin-bottom:8px}
 @media(max-width:600px){
  .row-snow{font-size:11px;display:block}
  .row-snow svg{display:none}

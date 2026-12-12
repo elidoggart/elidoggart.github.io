@@ -315,3 +315,52 @@ test('indoor hours follow selected dates, including closed venues and concerts',
   await expect(row('Yale Peabody').locator('.match')).toHaveText('—');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
 });
+
+test('only the concert views load regional shows and match tastes in the browser',async({page})=>{
+  await page.clock.setFixedTime(new Date('2026-12-11T17:00:00Z'));
+  await page.evaluate(()=>localStorage.setItem('eli-planner-interests',JSON.stringify({artists:'The Astronomers'})));
+  const requests=[];
+  await page.route('**/tools/weekend/concerts.json*',route=>{
+    requests.push(new URL(route.request().url()));
+    const show={kind:'music',jambase:true,date:'2026-12-12',time:'8 pm',lat:41.31,lon:-72.92,
+      id:'jb-1',name:'Winter show',artists:['The Astronomers'],hasTicket:true,url:'https://tickets.example/c/abc?ref=jb&url=a%2Fb',
+      town:'New Haven, CT',venue:'Example theater',genre:'Rock'};
+    const sunday={date:'2026-12-13',events:[],checked:Date.now(),stale:false};
+    return route.fulfill({json:{days:[{...sunday,date:show.date,stale:true,events:[show,
+      {...show,id:'jb-2',name:'Distant show',lat:34,lon:-118}]},sunday]}});
+  });
+  const click=name=>page.getByRole('button',{name,exact:true}).click();
+  await page.reload();
+  await expect(page.getByRole('button',{name:'Find places'})).toBeEnabled();
+  expect(requests).toHaveLength(0);
+  await click('Indoors');
+  await click('Concerts');
+  await expect(page.getByRole('link',{name:'Concert data by JamBase'})).toHaveAttribute('href','https://www.jambase.com/');
+  await expect(page.locator('.calendar-note')).toContainText('Update unavailable');
+  await expect(page.locator('.result')).toHaveCount(1);
+  await expect(page.locator('.result')).toContainText('Winter show');
+  await expect(page.locator('.result .match')).toHaveText('95%');
+  const checkLink=async (link,href)=>{
+    await expect(link).toBeVisible();
+    await expect(link).toHaveAttribute('href',href);
+    await expect(link).toHaveAttribute('rel',/\bnofollow\b/);
+  };
+  const ticket='https://tickets.example/c/abc?ref=jb&url=a%2Fb';
+  await checkLink(page.locator('.calendar-note a').first(),'https://www.jambase.com/');
+  await checkLink(page.locator('.result .show-link'),ticket);
+  await checkLink(page.locator('.links a').last(),ticket);
+  await page.locator('.sort select').selectOption('drive');
+  await click('My interests');
+  await click('Rock');
+  await click('Save interests');
+  await page.setViewportSize({width:375,height:812});
+  await checkLink(page.locator('.result .show-link'),ticket);
+  await page.locator('.result .entry').click();
+  const map=page.locator('.mobile-map');
+  await checkLink(map.getByRole('link',{name:'Concert data by JamBase'}),'https://www.jambase.com/');
+  await checkLink(map.locator('.links a').last(),ticket);
+  expect(requests).toHaveLength(1);
+  expect(Object.fromEntries(requests[0].searchParams)).toEqual({
+    lat:'41.5',lon:'-72.5',limit:'200',dates:'2026-12-12,2026-12-13'
+  });
+});
