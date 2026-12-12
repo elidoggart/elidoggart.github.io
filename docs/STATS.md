@@ -5,7 +5,7 @@ Open **Stats** in the header at `https://www.elidoggart.com/editor/`. It opens o
 ## What is counted
 
 - Visits: one visible public page load, including reloads. Section switches do not add visits.
-- Résumé download clicks: at most one per page load, not proof a file was saved. Direct PDF visits and downloads through a browser's context menu are not counted.
+- Résumé downloads from the toolbar and the résumé viewer share a single count per page load. This measures clicks. Opening the viewer, visiting the PDF directly, using the browser's context menu and downloading other documents are excluded.
 - Work dropdown opens: at most one per dropdown per page load. Closing/reopening does not inflate the count. Automatically expanded deep links are not clicks.
 - Sources: known referring websites (LinkedIn, GitHub, Google, Bing, DuckDuckGo), explicitly tagged links, other websites, and direct/unknown. Apps sometimes hide referrers.
 

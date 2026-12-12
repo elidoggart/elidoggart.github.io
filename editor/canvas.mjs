@@ -158,7 +158,6 @@ export function createCanvas({desk,iframe,getData,isTemplate,markTemplate,change
   if(desk)desk.closePanel();
   const {media:chosen,image:value}=result;
   const commitImage=(fn,next)=>mutate(()=>{if(!getData().media.some(m=>m.id===chosen.id))getData().media.push(chosen);fn();},next);
-  if(desk&&((asGallery&&c.section.id==='passions')||c.value?.layout==='photos'))value.linked=true;
   if(asGallery){const target=blockTarget();if(!target)return;const array=at(getData(),target.path);if(array.length>=100)return;const path=target.path+'['+target.index+']';commitImage(()=>array.splice(target.index,0,{type:'gallery',layout:c.section.id==='passions'?'photos':'grid',images:[value]}),{path,kind:'block'});}
   else if(selected?.kind==='image'){const path=selected.path;commitImage(()=>put(getData(),path,value));}
   else if(c.value?.type==='gallery'){if(c.value.images.length>=100)return;const path=c.p+'.images['+c.value.images.length+']';commitImage(()=>c.value.images.push(value),{path,kind:'image'});}

@@ -1,6 +1,7 @@
 import {test, expect} from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
+import {render} from '../../lib/render.mjs';
 const portfolio = JSON.parse(fs.readFileSync('tests/fixtures/editor-content.json')).portfolio;
 const authOrigin = 'https://portfolio-editor-auth.elidoggart.workers.dev';
 const config = {enabled: true, repository: 'elidoggart/elidoggart.github.io', branch: 'main', repositoryId: 1412250381, allowedUserId: 183743177, editorOrigin: 'http://127.0.0.1:4175', authOrigin, requiredCheck: 'validate'};
@@ -115,8 +116,35 @@ test('public LinkedIn link counts without blocking downloads or keyboard interac
   await expect.poll(() => sent.length).toBe(3);
   expect(sent.map(e => e.source)).toEqual(['linkedin', 'linkedin', 'linkedin']);
   expect(sent.map(e => e.event)).toEqual(['visit', 'work', 'resume']);
+  // A second document deliberately reuses the same PDF bytes. Only the
+  // résumé button should count, even when the reader switches documents.
+  const data=structuredClone(portfolio);
+  data.resources.push({id:'other',url:data.site.resume,label:'Another PDF',note:'',download:'other.pdf',newTab:true});
+  data.sections[2].entries.at(-1).roles[0].blocks.push({type:'resource',resource:'other'});
+  await page.route('https://www.elidoggart.com/?source=github',route=>route.fulfill({contentType:'text/html',body:render(data,{stats:true})}));
+  await page.goto('https://www.elidoggart.com/?source=github#skills/certifications');
+  await expect.poll(()=>sent.length).toBe(4);
+  const reader=page.locator('.resume-reader[open]');
+  async function downloadFrom(opener){
+    await page.locator(opener).click();
+    await expect(reader.locator('canvas')).toBeVisible();
+    const file=page.waitForEvent('download');
+    await reader.locator('.reader-download').click();
+    await file;
+    await page.keyboard.press('Escape');
+    await expect(reader).toHaveCount(0);
+  }
+  await downloadFrom('a[data-pdf-id=other]');
+  expect(sent.length).toBe(4);
+  await downloadFrom('#resume-view');
+  await expect.poll(()=>sent.length).toBe(5);
+  expect(sent.at(-1)).toEqual({source:'github',event:'resume',target:''});
+  const second=page.waitForEvent('download');
+  await page.locator('#resume-download').click();await second;
+  await downloadFrom('a[data-pdf-id=other]');
+  expect(sent.length).toBe(5);
   await page.goto('https://www.elidoggart.com/?preview=1'); await page.locator('[data-view="work"] [data-expand]').first().click();
   await page.goto('/editor/'); await page.locator('#canvas-preview').click();
   await page.frameLocator('#preview').locator('[data-view="work"] [data-expand]').first().click();
-  expect(sent.length).toBe(3);
+  expect(sent.length).toBe(5);
 });

@@ -32,7 +32,7 @@ export function mountForm(container,{data,def,path='portfolio',onChange,referenc
   if(d.type==='object'){
    const group=element('div');
    for(const [k,sub] of Object.entries(d.properties)){
-    if(k==='inlineLinks'||omit.includes(p+'.'+k)||k==='type'||k==='version'||(k==='id'&&(sub.enum||friendly))||(friendly&&['level','chapter','layout','lazy','style'].includes(k)))continue;
+    if(k==='linked'||k==='inlineLinks'||omit.includes(p+'.'+k)||k==='type'||k==='version'||(k==='id'&&(sub.enum||friendly))||(friendly&&['level','chapter','layout','lazy','style'].includes(k)))continue;
     if(value.roles&&['role','date'].includes(k)&&referenceData.sections?.some(s=>s.id==='work'&&s.entries.includes(value)))continue;
     const sd=resolve(sub,value[k]);
     if(sd.type==='array'||sd.type==='object')group.append(element('h3',{class:'group-title',text:labels[k]||(friendly?fieldNames[k]:names[k])||label(k)}));
