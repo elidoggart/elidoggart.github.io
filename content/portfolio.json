@@ -1518,20 +1518,7 @@
                     "blocks": [
                       {
                         "type": "text",
-                        "text": "I worked with a group specializing in pumps and heat exchangers for the Columbia-class submarine. I reviewed vendor information requests against specifications, originated part numbers, and helped with training activities.",
-                        "style": "body"
-                      }
-                    ]
-                  },
-                  {
-                    "type": "section",
-                    "title": "Workplace documentation",
-                    "level": 4,
-                    "chapter": false,
-                    "blocks": [
-                      {
-                        "type": "text",
-                        "text": "The archived description stays high-level because the work was partly confidential. The representative class rendering above is a public U.S. Navy illustration.",
+                        "text": "I worked with a group specializing in pumps and heat exchangers for the Columbia-class submarine. I reviewed vendor information requests against specifications, originated part numbers, and helped with training activities.\n\nThe description stays high-level because the work was confidential. The representative class rendering above is a public U.S. Navy illustration.",
                         "style": "body"
                       }
                     ]
