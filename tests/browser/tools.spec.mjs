@@ -1,5 +1,20 @@
 import {test,expect} from '@playwright/test';
 
+async function returnWithEscape(page){
+ const from=page.url();
+ const hint=page.locator('.portfolio-return kbd');
+ await expect(page.locator('.portfolio-return')).toHaveAttribute('title',/then release/);
+ await page.keyboard.down('Escape');
+ await expect(hint).toHaveText('Release Esc');
+ await expect(hint).toBeVisible();
+ await page.keyboard.down('Escape'); // key repeat after the countdown
+ await expect(page).toHaveURL(from);
+ await page.keyboard.up('Escape');
+ await expect(page).toHaveURL('/');
+ await expect(page.locator('#view-work')).toBeVisible();
+ await expect(page.locator('.site-toolbar')).toHaveCSS('position','sticky');
+}
+
 test('Passions links to the tool menu and rewards keep arcade return controls',async({page})=>{
  await page.goto('/#passions');
  const links=page.locator('#view-passions .page-text');
@@ -16,9 +31,7 @@ test('Passions links to the tool menu and rewards keep arcade return controls',a
  await expect(page).toHaveURL(/\/tools\/credit-cards\/$/);
  await page.getByRole('link',{name:'← Tools',exact:true}).click();
  await expect(page).toHaveURL(/\/tools\/$/);
- await page.keyboard.down('Escape');
- await expect(page).toHaveURL('http://127.0.0.1:4175/');
- await page.keyboard.up('Escape');
+ await returnWithEscape(page);
 });
 
 test('rewards header fits a phone and holding Escape returns from the tool',async({page})=>{
@@ -26,9 +39,22 @@ test('rewards header fits a phone and holding Escape returns from the tool',asyn
  await page.goto('/tools/credit-cards/');
  await expect(page.getByRole('link',{name:'Portfolio',exact:true})).toBeVisible();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+ await returnWithEscape(page);
+});
+
+test('Escape taps and interrupted holds stay in the Arcade, and a fresh hold returns on release',async({page})=>{
+ await page.goto('/arcade/');
+ const link=page.locator('.portfolio-return');
+ await page.keyboard.press('Escape');
+ await expect(link).not.toHaveClass(/holding/);
  await page.keyboard.down('Escape');
- await expect(page).toHaveURL('http://127.0.0.1:4175/');
+ await expect(link.locator('kbd')).toHaveText('Release Esc');
+ await page.evaluate(()=>window.dispatchEvent(new Event('blur')));
+ await page.keyboard.down('Escape');
  await page.keyboard.up('Escape');
+ await expect(link.locator('kbd')).toHaveText('hold Esc');
+ await expect(page).toHaveURL('/arcade/');
+ await returnWithEscape(page);
 });
 
 for(const touch of [false,true])test(`card search selects and deselects by row on ${touch?'touch':'desktop'}`,async({browser})=>{

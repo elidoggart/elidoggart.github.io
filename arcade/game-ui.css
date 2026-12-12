@@ -43,6 +43,7 @@
 .arcade-menu .scores-link:hover{border-color:var(--arcade-red);color:var(--arcade-red)}
 .portfolio-return::after{content:"";position:absolute;left:0;right:0;bottom:-2px;height:2px;background:var(--arcade-red);transform:scaleX(1);transform-origin:center;opacity:0}
 .portfolio-return.holding::after{opacity:1;animation:return-countdown var(--return-hold-duration,1000ms) linear forwards}
+.game-header .portfolio-return.return-ready kbd,.arcade-header .portfolio-return.return-ready kbd{display:inline-block;color:var(--arcade-red);border-color:currentColor}
 @keyframes return-countdown{from{transform:scaleX(1)}to{transform:scaleX(0)}}
 .equation-game .status{height:auto;min-height:46px;padding-bottom:8px;gap:16px}
 .equation-game .status .game-tools{margin-left:0}
@@ -53,6 +54,7 @@
  .game-header{min-height:52px;padding:7px 12px;gap:8px;font-size:12px}
  .game-header .portfolio-return,.arcade-header .portfolio-return{font-size:11px}
  .portfolio-return kbd{display:none}
+ .game-header .portfolio-return.return-ready,.arcade-header .portfolio-return.return-ready{font-size:0;gap:0}
  .game-header .readout,.game-header .flight-hud{gap:10px;font-size:10px;letter-spacing:0}
  .game-header .brand{font-size:16px}
  .game-footer{min-height:56px;padding:8px 12px;gap:6px}
