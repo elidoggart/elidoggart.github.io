@@ -28,9 +28,9 @@ const server=http.createServer(async(req,res)=>{
    if(req.headers['sec-fetch-site']!=='same-origin'){res.writeHead(403);return res.end();}
    const key=!browserTest&&(process.env.JAMBASE_API_KEY||process.env.JBD_API_KEY);
    let data={days:[]};
-   if(key&&req.method==='GET'){
+   if(!browserTest&&(key||process.env.WEEKEND_VENUES==='1')&&req.method==='GET'){
     const {localConcerts}=await import('../concerts/local.mjs');
-    readConcerts??=localConcerts(key);
+    readConcerts??=localConcerts(key,key?undefined:new URL('../.local/venue-preview.json',import.meta.url));
     data=await (await readConcerts)(new URL(req.url,'http://localhost').searchParams);
    }
    res.writeHead(data?200:400,{'Content-Type':'application/json','Cache-Control':'no-store'});

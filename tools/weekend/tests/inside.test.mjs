@@ -68,7 +68,7 @@ test('indoor filters include the full regional catalog in range and preserve con
 
 test('saved concert and gym interests survive new categories and venue matching stays opt-in',()=>{
   const old={artists:'moe.',music:['Jazz'],gym:['Bouldering']};
-  assert.deepEqual(readInterests(old),{...old,museum:[],games:[]});
+  assert.deepEqual(readInterests(old),{...old,festival:[],museum:[],games:[]});
   assert.deepEqual(readInterests({museum:null,games:42}),emptyTaste);
   const museum=find('MIT Museum'),games=find('Boards & Brews');
   assert.equal(matchActivity(museum,old).match,null);

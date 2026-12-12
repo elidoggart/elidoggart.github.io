@@ -161,7 +161,7 @@ export function Interests({taste,onSave}){
           return <button key={label} aria-pressed={chosen} onClick={()=>toggle(kind,label)}>{chosen&&<Check size={13}/>}{label}</button>
         })}</div>
       </div>)}
-      <p className="note">A favorite artist or shared interest scores 95%. A music genre alone scores 80%. Distance breaks ties. Preferences stay in this browser.</p>
+      <p className="note">Favorite artists, genres and festival interests move events up the list. Other venues match your selected interests. Preferences stay in this browser.</p>
       <div className="dialog-actions"><button onClick={()=>set(emptyTaste)}>Clear</button><button className="go" onClick={()=>{onSave(value);dialog.current.close()}}>Save interests</button></div>
     </dialog>
   </>;

@@ -20,6 +20,17 @@ test('outdoor selections survive switching to Saved and Indoors, and can be clea
   const kinds=async()=>[...new Set((await results.allTextContents()).map(s=>s.split('·')[0].trim()))].sort();
   await expect(sports.getByRole('checkbox')).toHaveCount(0);
   await expect(selected).toHaveCount(5);
+  const sort=page.getByRole('combobox',{name:'Sort results'});
+  await expect(sort).toHaveValue('best');
+  const days=await page.locator('.columns .day-strip button').allTextContents();
+  expect(days.length).toBeGreaterThan(0);
+  await expect(sort.locator('option')).toHaveText(['Best match',...days,'Best weather','Shortest drive']);
+  const total=await results.count();
+  expect(total).toBeGreaterThan(5);
+  await sort.selectOption('0');
+  await expect(page.locator('.columns .day-strip button').first()).toHaveAttribute('aria-pressed','true');
+  await expect(results).toHaveCount(total);
+  await sort.selectOption('best');
   await sports.getByRole('button',{name:'Deselect all'}).click();
   await expect(selected).toHaveCount(0);
   await expect(page.locator('.no-sports')).toBeVisible();
@@ -40,6 +51,7 @@ test('outdoor selections survive switching to Saved and Indoors, and can be clea
   await page.getByRole('button',{name:'Indoor climbing',exact:true}).click();
   expect(await kinds()).toEqual(['Indoor climbing']);
   await page.getByRole('button',{name:'Outdoors',exact:true}).click();
+  await expect(sort).toHaveValue('best');
   expect(await kinds()).toEqual(['Mountain biking','Rock climbing']);
   await sport('Mountain biking').click();
   expect(await kinds()).toEqual(['Rock climbing']);
@@ -316,6 +328,77 @@ test('indoor hours follow selected dates, including closed venues and concerts',
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
 });
 
+test('Festivals & Culture is an indoor filter with cached drives, no weather and editable local events',async({page})=>{
+  await page.clock.setFixedTime(new Date('2026-12-11T17:00:00Z'));
+  const btn=name=>page.getByRole('button',{name,exact:true});
+  const row=name=>page.locator('.result').filter({hasText:name});
+  const routes=[],unrelated=[];
+  await page.route('https://router.project-osrm.org/**',route=>{
+    const points=new URL(route.request().url()).pathname.split('/').pop().split(';');
+    routes.push(points);
+    return route.fulfill({json:{code:'Ok',distances:[points.map(()=>45000)],durations:[points.map(()=>1800)],
+      destinations:points.map(()=>({distance:0}))}});
+  });
+  await page.route(/api\.open-meteo\.com|\/tools\/weekend\/(concerts|open)\.json|waterfire\.org/,route=>{
+    unrelated.push(route.request().url());
+    return route.abort();
+  });
+  await page.goto('/tools/weekend/?review=1#festivals');
+  await expect(btn('Indoors')).toHaveAttribute('aria-pressed','true');
+  await expect(btn('Festivals & Culture')).toHaveAttribute('aria-pressed','true');
+  const lantern=row('Lantern Lights');
+  await expect(lantern).toHaveCount(1);
+  await expect(lantern.locator('.subtitle')).toContainText('Dec 12 · Dec 13');
+  await expect(lantern.locator('.drive')).toContainText('28 mi');
+  await expect(page.locator('.calendar-note,.row-hours,.weather-cell,.match,.capacity')).toHaveCount(0);
+  await btn('Find places').click();
+  await expect(lantern).toHaveCount(1);
+  await page.reload();
+  await expect(lantern).toHaveCount(1);
+  expect(routes.length).toBe(1);
+  await btn('Add event').click();
+  const form=page.locator('.festival-editor');
+  await form.getByLabel('Event name').fill('My winter festival');
+  await form.getByLabel('Town or coordinates').fill('Hartford, CT');
+  await form.getByLabel('Repeat on these dates every year').check();
+  await btn('Save event').click();
+  await expect(row('My winter festival')).toHaveCount(1);
+  await page.reload();
+  await expect(row('My winter festival')).toHaveCount(1);
+  await btn('My events (1)').click();
+  await form.locator('.personal-list button').click();
+  await form.getByLabel('Event name').fill('New title');
+  await btn('Save event').click();
+  await expect(row('New title')).toHaveCount(1);
+  await btn('My events (1)').click();
+  await form.locator('.personal-list button').click();
+  await btn('Remove event').click();
+  await btn('Confirm removal').click();
+  await expect(row('New title')).toHaveCount(0);
+  await page.locator('#dates').click();
+  await btn('Clear').click();
+  await btn('Thursday, December 31').click();
+  await btn('Apply dates').click();
+  await row('WaterFire · Starts at Sunset').locator('.entry').click();
+  await expect(page.locator('.festival-detail')).toContainText('5–9 pm');
+  await expect(page.locator('.festival-detail')).toContainText('Five braziers');
+  await expect(page.getByRole('link',{name:'Official schedule'})).toHaveAttribute('href',/^https:\/\/waterfire.org\/events\//);
+  await page.setViewportSize({width:375,height:812});
+  await btn('Add event').click();
+  expect(await form.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBeTruthy();
+  await btn('Cancel').click();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+  expect(unrelated).toEqual([]);
+  await page.route('**/tools/weekend/concerts.json*',route=>route.fulfill({json:{days:[]}}));
+  await btn('All indoors').click();
+  await expect(row('WaterFire · Starts at Sunset')).toHaveCount(1);
+  await expect(row('Yale Peabody')).toHaveCount(1);
+  expect(unrelated).toEqual([]);
+  await btn('Outdoors').click();
+  await expect(row('WaterFire · Starts at Sunset')).toHaveCount(0);
+  await expect(page.locator('.result').first()).toBeVisible();
+});
+
 test('only the concert views load regional shows and match tastes in the browser',async({page})=>{
   await page.clock.setFixedTime(new Date('2026-12-11T17:00:00Z'));
   await page.evaluate(()=>localStorage.setItem('eli-planner-interests',JSON.stringify({artists:'The Astronomers'})));
@@ -341,10 +424,12 @@ test('only the concert views load regional shows and match tastes in the browser
   await expect(page.locator('.calendar-note')).toContainText('Update unavailable');
   await expect(page.locator('.result')).toHaveCount(1);
   await expect(page.locator('.result')).toContainText('Winter show');
-  await expect(page.locator('.result .match')).toHaveText(/^[78]\d%$/);
-  await expect(page.locator('.match-detail')).toContainText('Popularity 30/50');
+  await expect(page.locator('.result .match')).toHaveCount(0);
+  await expect(page.locator('.result .capacity')).toHaveText('—');
+  await expect(page.locator('.result .entry')).toHaveAccessibleName(/capacity unknown/);
+  await expect(page.locator('.match-detail')).not.toContainText('% match');
   await expect(page.locator('.match-detail')).toContainText('1,000 unique ListenBrainz listeners');
-  await expect(page.locator('.match-detail')).toContainText('Favorite artist +25');
+  await expect(page.locator('.match-detail')).toContainText('Favorite artist');
   const checkLink=async (link,href)=>{
     await expect(link).toBeVisible();
     await expect(link).toHaveAttribute('href',href);
@@ -366,8 +451,48 @@ test('only the concert views load regional shows and match tastes in the browser
   await checkLink(map.locator('.links a').last(),ticket);
   expect(requests).toHaveLength(1);
   expect(Object.fromEntries(requests[0].searchParams)).toEqual({
-    lat:'41.5',lon:'-72.5',limit:'200',dates:'2026-12-12,2026-12-13'
+    lat:'41.5',lon:'-72.5',limit:'200',dates:'2026-12-12,2026-12-13',calendars:'1'
   });
+});
+
+test('venue-only concerts carry their own attribution, time, room and availability on mobile',async({page})=>{
+  await page.clock.setFixedTime(new Date('2026-12-11T17:00:00Z'));
+  await page.setViewportSize({width:375,height:812});
+  const venue='https://www.passim.org/live-music/';
+  await page.route('**/tools/weekend/concerts.json*',route=>{
+    const show={kind:'music',calendar:venue,calendarChecked:Date.now(),date:'2026-12-12',
+      lat:42.374,lon:-71.12,name:'Test concert at Club Passim',artists:['Group','Guest'],
+      venue:'Club Passim',town:'Cambridge, MA',url:venue+'events/test-concert/'};
+    return route.fulfill({json:{days:[{date:show.date,checked:Date.now(),calendarOnly:true,events:[
+      {...show,id:'first',time:'5 pm',soldOut:true},{...show,id:'second',time:'8 pm'}
+    ]}]}});
+  });
+  await page.reload();
+  await page.getByRole('button',{name:'Indoors',exact:true}).click();
+  const cards=page.locator('.result').filter({hasText:'Test concert'});
+  const capacity=page.getByRole('button',{name:'Sort by Capacity'});
+  await expect(capacity).toHaveText('Capacity');
+  await expect(cards.first().locator('.capacity')).toHaveText('110');
+  await expect(page.locator('.result .match')).toHaveCount(0);
+  await expect(page.locator('.result').filter({hasText:'Yale Peabody'}).locator('.capacity')).toHaveText('—');
+  await capacity.click();
+  await expect(page.locator('.sort select')).toHaveValue('capacity');
+  await page.getByRole('button',{name:'Concerts',exact:true}).click();
+  await expect(cards).toHaveCount(2);
+  await expect(cards.first()).toContainText('8 pm');
+  await expect(cards.last()).toContainText('Sold out');
+  await expect(cards.first().locator('.capacity')).toHaveText('110');
+  await page.getByRole('button',{name:'Sort by Capacity'}).click();
+  await expect(page.locator('.sort select')).toHaveValue('capacity');
+  await expect(cards.last()).toContainText('Sold out');
+  await expect(page.locator('.calendar-note')).toContainText('Venue calendars');
+  await expect(page.getByRole('link',{name:'Concert data by JamBase'})).toHaveCount(0);
+  await cards.first().locator('.entry').click();
+  const map=page.locator('.mobile-map');
+  await expect(map.getByRole('link',{name:'Venue calendar',exact:true})).toHaveAttribute('href',venue);
+  await expect(map).toContainText('Group · Guest');
+  await expect(map).toContainText('110');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
 });
 
 test('three calendar months support mixed selections, future concerts and weather-free trips',async({page})=>{
@@ -420,9 +545,11 @@ test('three calendar months support mixed selections, future concerts and weathe
   await click('Indoors');
   await click('Concerts');
   await expect(page.locator('.result')).toContainText('March music');
-  await expect(page.locator('.result .match')).toHaveText(/\d+%/);
+  await expect(page.locator('.result .capacity')).toHaveText('350');
+  await expect(page.locator('.result .entry')).toHaveAccessibleName(/venue capacity 350/);
   await page.locator('.result .entry').click();
   await expect(page.locator('.match-detail')).toContainText('Venue capacity · 350');
+  await expect(page.locator('.match-detail')).not.toContainText('% match');
   expect(searches).toEqual([['2027-03-11']]);
   expect(forecasts).toEqual([]);
 });

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {estimatedSnow,recentReport,snowSource} from '../lib/snow.mjs';
 import {extract} from '../../../scripts/weekend-reports.mjs';
 import {localShows,geohash} from '../../../scripts/weekend-events.mjs';
-import {rank,picks,weekends} from '../lib/planner.mjs';
+import {rank,weekends} from '../lib/planner.mjs';
 
 const now=Date.parse('2026-12-12T00:25:00Z');
 test('rolling snow totals end with the last complete hour and do not include forecasts',()=>{
@@ -35,12 +35,12 @@ test('the timestamp on the snow table controls freshness',()=>{
   assert.equal(extract('Killington','Snow Report Updated November 29, 2026 5:45 AM 24 Hour 0" 48 Hour 0" 7 Day 0" Daily Report December 11, 2026 3:55 PM',now),undefined);
   assert.equal(extract('Sugarbush','Mountain Report Updated 5 minutes ago Last 24 Hour: 0" Last 48 Hour: 1"',now)[48],1);
 });
-test('snow sorting distinguishes no report from zero and favors recent snow for ski picks',()=>{
+test('snow sorting distinguishes no report from zero and best match favors recent snow',()=>{
   const a={kind:'touring',mi:10,days:[{score:80}],snow:{values:{48:0}}};
   const b={...a,mi:26,snow:{values:{48:6}}};
   const c={...a,mi:5,snow:null};
   assert.deepEqual(rank([a,b,c],'snow'),[b,a,c]);
-  assert.deepEqual(picks([a,b,c]),[b]);
+  assert.deepEqual(rank([a,b,c],'best'),[b,a,c]);
   assert.equal(b.days[0].score,80);
 });
 test('live music requests use the chosen weekend, skip cancellations and return only public fields',async()=>{
@@ -172,15 +172,15 @@ test('a regional closure overrides a national open report and vice versa',async(
   assert.deepEqual(Object.keys(result.runs),['vermont/mount-snow']);
 });
 
-test('a closed resort stays below bad weather in all sorts and cannot become a pick',()=>{
+test('a closed resort stays visible below bad weather in all sorts',()=>{
   const closed={kind:'downhill',closed:true,mi:1,days:[{score:100}],snow:{focus:{amount:15}}};
   const open={kind:'downhill',mi:150,days:[{score:2}],snow:{focus:{amount:0}}};
   const rainy={kind:'climb',mi:100,days:[{score:5}]};
   for(const key of ['drive','snow','best','0']){
     assert.equal(rank([closed,rainy,open],key).at(-1),closed);
   }
-  assert.deepEqual(picks([closed]),[]);
-  assert.deepEqual(picks([closed,open]),[open]);
+  assert.deepEqual(rank([closed],'best'),[closed]);
+  assert.deepEqual(rank([closed,open],'best'),[open,closed]);
 });
 
 test('shows between selected days stay out of nonconsecutive searches',()=>{

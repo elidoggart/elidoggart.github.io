@@ -1,6 +1,7 @@
 import {cached,eightHours,exclusive,fingerprint,peek,readMany,remember} from './weather-store.mjs';
 import {coordinates,pointKey} from './geo.mjs';
 import {indoor} from './inside.mjs';
+import {festivalsFor} from './festivals.mjs';
 import {concertQuery} from './concert-query.mjs';
 import {isSki,estimatedSnow,snowSource,snowByDay,tourCover} from './snow.mjs';
 import snapshot from './open.json' with {type:'json'};
@@ -107,12 +108,17 @@ async function routes(origin,places) {
         +'?sources=0&annotations=distance,duration';
       try {
         const data=await getJSON(url,7500);
-        if(data.code!=='Ok')break;
+        if(data.code!=='Ok')throw Error('Route lookup failed');
         await remember(batch.map((p,i)=>{
           const route=drive(p.air,data.distances[0][i+1],data.durations[0][i+1]);
           return [key(p),!route.estimate&&data.destinations[i+1]?.distance<5000?route:null];
         }));
-      }catch{break} // use the labeled estimates for missing routes
+      }catch{
+        // Keep showing estimates during a brief outage. Do not immediately
+        // retry the same batch on every filter change or in a second tab.
+        await remember(batch.map(p=>[key(p),null]),5*60*1000);
+        break;
+      }
     }
     return p=>peek(key(p))||drive(p.air??miles(origin,p));
   });
@@ -299,22 +305,33 @@ async function forecasts(places,dates,today){
   });
 }
 
+// Schedules ship with the planner. Only look up drives for matching events.
+export async function festivalListings(search,personal=[],today=isoDay()){
+  const nearby=festivalsFor(search,today,personal);
+  if(!nearby.length)return [];
+  const route=await routes(search.origin,nearby);
+  return nearby.map(p=>({...p,...route(p)})).filter(p=>p.mi<=search.limit);
+}
+
 const preview=typeof location!=='undefined'&&['127.0.0.1','localhost'].includes(location.hostname);
 export const concertEndpoint=preview?'./concerts.json':typeof __CONCERT_ENDPOINT__==='string'?__CONCERT_ENDPOINT__:'';
 
 export async function concertListings({origin,dates,limit,rows},endpoint=concertEndpoint){
   if(!endpoint)return null;
-  const url=endpoint+'?'+concertQuery(origin,dates,limit);
+  const url=endpoint+'?'+concertQuery(origin,dates,limit)+'&calendars=1';
   const data=await getJSON(url,30000);
   const days=data.days.filter(d=>dates.includes(d.date)&&Array.isArray(d.events)&&Number.isFinite(d.checked));
   if(!days.length)return null;
-  const nearby=days.flatMap(day=>day.events.filter(p=>p.kind==='music'&&p.date===day.date&&p.jambase&&
+  const nearby=days.flatMap(day=>day.events.filter(p=>p.kind==='music'&&p.date===day.date&&(p.jambase||p.calendar)&&
       /^https:\/\//i.test(p.url)&&Number.isFinite(p.lat)&&Number.isFinite(p.lon)))
     .map(p=>({...p,air:miles(origin,p)})).filter(p=>p.air<=limit+2);
   const shows=nearby.length?await conditions(origin,dates,nearby,{limit}):[];
   // A complete day with zero results must also supersede the snapshot.
-  const keep=rows.filter(p=>p.kind!=='music'||!days.some(day=>day.date===p.date));
-  return {rows:keep.concat(shows),stale:days.some(d=>d.stale),partial:days.length<dates.length,
+  const keep=rows.filter(p=>p.kind!=='music'||!days.some(day=>day.date===p.date&&
+    (!day.calendarOnly||day.events.some(e=>e.url===p.url||e.time===p.time&&
+      e.venue.startsWith(p.venue)&&miles(e,p)<0.15))));
+  return {rows:keep.concat(shows),stale:days.some(d=>d.stale),partial:days.length<dates.length||days.some(d=>d.calendarOnly),
+    jambase:days.some(d=>!d.calendarOnly),calendars:shows.some(p=>p.calendar),
     stats:shows.length&&data.artistStats?url:null,checked:Math.min(...days.map(d=>d.checked))};
 }
 
@@ -358,11 +375,11 @@ export async function openResorts(){
   return snapshot;
 }
 
-export async function plan(origin,dates,limit,terrain=snapshot) {
+export async function plan(origin,dates,limit,terrain=snapshot,{indoorOnly=false}={}) {
   const today=isoDay();
   const shows=await ticketmaster(origin,dates,limit);
   const places=candidates(origin,dates,limit,today,shows,terrain);
-  return conditions(origin,dates,places,{deferClosed:true,limit});
+  return conditions(origin,dates,indoorOnly?places.filter(indoor):places,{deferClosed:true,limit});
 }
 
 // Closed mountains still need routes for the drive limit. Load their

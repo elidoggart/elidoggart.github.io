@@ -247,14 +247,3 @@ export function rank(rows,by) {
   return [...rows].sort((a,b)=>closedLast(a,b)||Number(!!a.lowSnow)-Number(!!b.lowSnow)||Number(!!a.soldOut)-Number(!!b.soldOut)||
     scores.get(b)-scores.get(a)||(a.name||'').localeCompare(b.name||''));
 }
-
-// Top picks and filtered sport lists use exactly the same trip score.
-export function picks(rows) {
-  const sorted=rank(rows.filter(r=>!r.closed&&!r.lowSnow&&!indoor(r)),'best');
-  const kinds=new Set();
-  return sorted.filter(r=>{
-    if(kinds.has(r.kind))return false;
-    kinds.add(r.kind);
-    return true;
-  });
-}

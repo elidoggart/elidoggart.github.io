@@ -19,7 +19,7 @@ svg.lucide{flex-shrink:0;stroke-width:1.65;vertical-align:middle}
 .intro,.summary,.dialog-top,.bands>div,footer{justify-content:space-between}
 .intro{margin:29px 0 22px}
 h1{font-size:32px;line-height:1.15;letter-spacing:-.75px}
-.saved-filter,.go,.types button,.locate,.sort,.map-button,.save,.all-results,.links a,.stats span,.dialog-top button,.detail-sub,.conditions,.control{display:flex;align-items:center;gap:8px}
+.saved-filter,.go,.types button,.locate,.sort,.map-button,.save,.links a,.stats span,.dialog-top button,.detail-sub,.conditions,.control{display:flex;align-items:center;gap:8px}
 .saved-filter{font-size:14px;min-height:34px}
 [aria-pressed=true].saved-filter,[aria-pressed=true].save,.types [aria-pressed=true]{color:var(--red)}
 .finder{display:grid;grid-template-columns:1.65fr 1fr .78fr .68fr;gap:16px;align-items:end}
@@ -79,8 +79,6 @@ h1{font-size:32px;line-height:1.15;letter-spacing:-.75px}
 .save{justify-content:center;color:var(--gray);height:40px;width:var(--save)}
 .save:hover{color:var(--red)}
 .result .save{position:absolute;top:calc(50% - 20px);right:0}
-.all-results{font-size:14px;justify-content:center;gap:10px;color:var(--red);min-height:48px;width:100%;border-bottom:1px solid var(--line)}
-.all-results:hover{background:var(--pale)}
 .legend{font:11px/1.7 var(--mono);color:var(--gray);margin-top:14px}
 aside{position:sticky;top:14px;min-width:0}
 .map-frame{position:relative;isolation:isolate}
@@ -299,6 +297,10 @@ body:has(dialog[open]){overflow:hidden}
 .weather-cell small{display:none}
 .weather-cell b{font:13px var(--mono)}
 .match{font-size:17px;font-weight:700}
+.capacity{font-size:15px;font-variant-numeric:tabular-nums}
+.indoor-list:has(.capacity){--strip:max(74px,15%)}
+.match-detail p:first-child{margin-top:0}
+.match-detail:empty{display:none}
 .match-detail{padding:16px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin-bottom:10px}
 .match-detail h3{font-size:18px}
 .match-detail p,.interest-hint{font-size:14px;line-height:1.35;color:var(--gray);margin-top:8px}
@@ -408,6 +410,9 @@ body:has(dialog[open]){overflow:hidden}
   .list{--strip:calc(var(--day-count)*14%)}
   .indoor-list{--strip:16%}
   .match{font-size:14px}
+  .capacity{font-size:13px}
+  .indoor-list:has(.capacity){--strip:62px}
+  .indoor-list .columns button[aria-label="Sort by Capacity"]{font-size:10px}
   .pass-name{font-size:11px}
   .row-snow{font-size:11px;line-height:1.3}
   .forecast.stacked section{grid-template-columns:80px 1fr}
@@ -707,6 +712,33 @@ footer .scoring-info:hover{color:var(--red)}
 .types:has(.interests){flex-wrap:wrap;row-gap:0}
 .taste .dialog-actions{position:sticky;bottom:0;padding:12px 0;background:white;border-top:1px solid var(--line)}
 .taste{padding-bottom:0;scroll-padding-block:70px}
+.festival-bar{display:flex;align-items:center;flex-wrap:wrap;gap:6px 18px;margin-bottom:14px;font-size:14px;color:var(--gray)}
+.festival-bar span{margin-right:auto}
+.festival-bar button{color:var(--red);display:flex;gap:3px;align-items:center;padding:5px 0}
+.festival-bar button:hover{text-decoration:underline;text-underline-offset:3px}
+.festival-subtitle{display:block;overflow-wrap:anywhere}
+.festival-detail b{color:var(--ink)}
+.festival-detail,.detail-title h2,.detail-sub,.row-snow{overflow-wrap:anywhere}
+.setting{font-size:13px}
+.indoor-list:has(.setting){--strip:max(68px,15%)}
+.event-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:16px}
+.festival-editor select{appearance:auto;width:100%;font-size:16px;font-weight:400;border:1px solid var(--line);margin-top:8px;padding:9px 6px;height:42px}
+.festival-editor input{min-width:0}
+.festival-editor label{margin:13px 0 2px}
+.festival-editor .annual{display:flex;align-items:center;gap:8px;font-weight:400}
+.festival-editor .annual input{width:16px;height:16px;margin:0;accent-color:var(--red)}
+.personal-list button{display:block;text-align:left;width:100%;padding:15px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.personal-list span{display:block;font-size:14px;color:var(--gray);margin-top:6px}
+@media(max-width:600px){
+  .festival-bar{font-size:13px;gap:4px 12px}
+  .festival-bar button{min-height:34px}
+  .setting{font-size:12px}
+  .indoor-list:has(.setting){--strip:60px}
+  .event-fields{column-gap:9px}
+  .festival-editor label{font-size:13px}
+  .festival-editor input{padding-inline:5px}
+}
+@media(max-width:359px){.event-fields{grid-template-columns:minmax(0,1fr)}}
 .venue-tags{font-size:12px;line-height:1.25;color:var(--gray)}
 .row-hours,.row-hours>span,.venue-hours>div,.venue-hours h3,.venue-hours a,.venue-hours dl>div{display:flex;align-items:center}
 .row-hours{gap:5px;align-items:flex-start;font-size:13px;line-height:1.35}

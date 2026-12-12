@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {conditions,compareDrives,geocode,openResorts,ranges} from '../lib/services.mjs';
+import {conditions,compareDrives,festivalListings,geocode,openResorts,ranges} from '../lib/services.mjs';
 import {eightHours} from '../lib/weather-store.mjs';
 import {tourCover} from '../lib/snow.mjs';
-import {rank,picks,tripScore,plus} from '../lib/planner.mjs';
+import {rank,tripScore,plus} from '../lib/planner.mjs';
 import {localShows} from '../../../scripts/weekend-events.mjs';
 
 const start='2026-12-11',tomorrow=plus(start,1),sunday=plus(start,2);
@@ -52,6 +52,42 @@ function providers(t){
   });
   return calls;
 }
+
+test('unavailable festival routes use labeled estimates and retry only after a short pause',async t=>{
+  t.mock.timers.enable({apis:['Date'],now:Date.parse('2026-12-09T16:00:00Z')});
+  const fetch=t.mock.method(globalThis,'fetch',async()=>({ok:false,status:503}));
+  const search={origin:{lat:41.80,lon:-71.43},limit:100,dates:['2026-12-31']};
+  const find=()=>festivalListings(search);
+  const rows=await find();
+  assert.ok(rows.length&&rows.every(p=>p.estimate));
+  t.mock.timers.tick(5*60000-1);
+  await find();
+  assert.equal(fetch.mock.callCount(),1);
+  t.mock.timers.tick(1);
+  await find();
+  assert.equal(fetch.mock.callCount(),2);
+});
+
+test('festival searches share drive lookups for eight hours and never ask for weather or calendars',async t=>{
+  t.mock.timers.enable({apis:['Date'],now:Date.parse('2026-12-10T16:00:00Z')});
+  const calls=providers(t);
+  const search={origin:{lat:41.82,lon:-71.41},limit:75,dates:['2026-12-31','2027-01-01']};
+  const find=()=>festivalListings(search,[],'2026-12-28');
+  const [rows,other]=await Promise.all([find(),find()]);
+  assert.deepEqual(other,rows);
+  assert.ok(rows.some(p=>p.name.startsWith('WaterFire')&&!p.estimate));
+  assert.ok(rows.every(p=>!p.days.length));
+  assert.deepEqual(await festivalListings({...search,limit:50}),[]);
+  await festivalListings({...search,dates:['2027-01-01']});
+  await compareDrives([search.origin],rows);
+  t.mock.timers.tick(eightHours-1);
+  await find();
+  assert.equal(calls.routes.length,1);
+  t.mock.timers.tick(1);
+  await find();
+  assert.equal(calls.routes.length,2);
+  assert.equal(globalThis.fetch.mock.callCount(),2);
+});
 
 test('only missing dates are batched, concurrent searches share results, and entries expire separately',async t=>{
   const now=new Date(start+'T08:00:00').getTime();
@@ -145,7 +181,7 @@ test('snow cover uses depth first, penalizes thin trails, and keeps unknown cond
   const low={...thin,lowSnow:true,mi:1};
   const closed={...thin,kind:'downhill',closed:true};
   assert.deepEqual(rank([closed,low,thin],'drive'),[thin,low,closed]);
-  assert.deepEqual(picks([closed,low,thin]),[thin]);
+  assert.deepEqual(rank([closed,low,thin],'best'),[thin,low,closed]);
 });
 
 test('distant selections skip forecasts and ski history, mixed trips keep day positions',async t=>{

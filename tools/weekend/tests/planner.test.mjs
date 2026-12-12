@@ -2,10 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {indoorVenues} from '../lib/indoor-venues.mjs';
 import {activities,concerts,example,forests,outdoors} from '../lib/places.mjs';
-import {activityRate,tripScore,outdoorOptions,selectedClimbs,climbTypes,candidates,drive,duration,miles,picks,rank,summarize,weatherScore,weekends} from '../lib/planner.mjs';
+import {activityRate,tripScore,outdoorOptions,selectedClimbs,climbTypes,candidates,drive,duration,miles,rank,summarize,weatherScore,weekends} from '../lib/planner.mjs';
 import {allowedDates,dateOptions,grade} from '../lib/planner.mjs';
 import {emptyTaste,matchActivity,rankInside} from '../lib/inside.mjs';
 import {parseLocation} from '../lib/services.mjs';
+import {festivalsFor} from '../lib/festivals.mjs';
 
 const checked='2026-12-11T13:00:00Z',now=Date.parse(checked);
 const snapshot={checked,runs:{'vermont/stratton-mountain':{runs:[10,99]},'colorado/vail':{runs:[17,103]}}};
@@ -42,7 +43,8 @@ test('catalog coordinates, activity tags and IDs are valid',()=>{
 test('concerts only appear on the dates listed, including a Sunday search',()=>{
   const dates=weekends('2026-12-11')[0];
   const rows=candidates(example,dates,150,'2026-12-11',[],snapshot,now);
-  assert.deepEqual(new Set(rows.map(p=>p.kind)),new Set(Object.keys(activities)));
+  const festivals=festivalsFor({origin:example,dates,limit:150},'2026-12-11');
+  assert.deepEqual(new Set([...rows,...festivals].map(p=>p.kind)),new Set(Object.keys(activities)));
   assert.ok(rows.filter(r=>r.date).every(r=>dates.includes(r.date)));
   const sunday=candidates(example,dates,150,'2026-12-13');
   assert.ok(sunday.some(r=>r.date==='2026-12-13'));
@@ -81,13 +83,22 @@ test('hourly forecast uses local time windows and does not score missing observa
   assert.equal(summarize(data,'gym',day),null);
   assert.equal(summarize(null,'climb',day),null);
 });
-test('top picks keep activities distinct, prioritize available shows, and leave scores alone',()=>{
+test('best match keeps every destination and ranks each by its strongest day',()=>{
+  const first={kind:'bike',days:[{score:94},{score:60}]};
+  const second={kind:'bike',days:[{score:80},{score:90}]};
+  const hike={kind:'pack',days:[{score:85},null]};
+  const rows=[hike,first,second];
+  assert.deepEqual(rank(rows,'best'),[first,second,hike]);
+  assert.deepEqual(rank(rows,'0'),[first,hike,second]);
+  assert.deepEqual(rank(rows,'1'),[second,first,hike]);
+});
+
+test('ranking prioritizes available shows and leaves scores alone',()=>{
   const a={kind:'music',date:'2026-12-12',days:[{score:96},null],mi:10};
   const b={...a,soldOut:true,days:[{score:100},null]};
   const c={kind:'bike',days:[{score:90},{score:84}],mi:5};
   const d={...c,days:[{score:91},{score:89}],mi:60};
   const list=[b,a,c,d];
-  assert.deepEqual(picks(list),[d]);
   assert.deepEqual(rankInside([b,a],'match'),[a,b]);
   assert.deepEqual(rank(list,'drive'),[c,a,d,b]);
   assert.deepEqual(rank(list,'1'),[d,c,a,b]);
@@ -132,6 +143,23 @@ test('concerts balance distance and popularity while other indoor matches stay p
   assert.equal(matchActivity({...show,mi:0,listeners:500000},preference).match,100);
   assert.equal(matchActivity({...show,kind:'gym',mi:50},preference).match,95);
   assert.equal(matchActivity({...show,kind:'gym',styles:['Rope climbing']},preference).match,0);
+});
+
+test('concerts within 15 miles compete on popularity while shortest drive keeps real miles',()=>{
+  const show=(mi,listeners=1000)=>matchActivity({kind:'music',name:'Concert',mi,listeners},emptyTaste);
+  const local=[15,14.9,8,1,0].map(mi=>show(mi));
+  for(const p of local){
+    assert.equal(p.rating.distancePoints,38);
+    assert.equal(p.match,68);
+  }
+  assert.deepEqual(rankInside(local,'match'),local);
+  assert.deepEqual(rankInside(local,'drive').map(p=>p.mi),[0,1,8,14.9,15]);
+  const near=show(1),popular=show(15,2000);
+  assert.deepEqual(rankInside([near,popular],'match'),[popular,near]);
+  assert.equal(show(17).rating.distancePoints,37);
+  assert.equal(show(50).rating.distancePoints,25);
+  assert.equal(show(undefined).rating.distancePoints,25);
+  assert.equal(show(0,100000).match,88);
 });
 
 test('concert totals add the whole points shown for drive and popularity',()=>{
@@ -194,9 +222,9 @@ test('likely rain heavily penalizes skiing and climbing and still leaves a visib
     assert.ok(rainy.score<10&&possible.score<15);
     const wet={kind,days:[rainy],mi:1},far={kind,days:[dry],mi:300};
     const other={kind:'bike',days:[{score:57}],mi:180};
-    assert.deepEqual(picks([wet,other]),[other,wet]);
+    assert.deepEqual(rank([wet,other],'best'),[other,wet]);
     assert.deepEqual(rank([wet,far],'best'),[far,wet]);
-    assert.deepEqual(picks([wet,far]),[far]);
+    assert.deepEqual(rank([wet,far],'0'),[far,wet]);
     if(kind!=='climb')assert.equal(grade(weatherScore(kind,{...ideal,codes:[73],snow:4,chance:95}).score),'Good');
   }
 });
@@ -343,7 +371,6 @@ test('only activity per drive hour changes the outdoor trip score and it does so
     assert.equal(tripScore(bigger,{score:5,likelyRain:true}),5);
     assert.equal(tripScore(bigger,{score:15,label:'Storm'}),15);
     for(const key of ['best','0'])assert.equal(rank([same,bigger],key)[0],bigger);
-    assert.equal(picks([same,bigger])[0],bigger);
     assert.equal(rank([base,bigger],'drive')[0],base);
     assert.equal(rank([base,{...bigger,days:[null]}],'best')[0],base);
   }
@@ -367,7 +394,6 @@ test('only hiking and biking cap mileage at 100 before dividing by drive hours',
     assert.equal(activityRate(place(350,0)).points,4);
     assert.equal(activityRate(place(null)),null);
     for(const by of ['best','0'])assert.equal(rank([large,small],by)[0],small);
-    assert.equal(picks([large,small])[0],small);
     assert.equal(rank([{...large,days:[null]},{...small,days:[null]}],'best')[0].minutes,90);
   }
   assert.equal(activityRate({kind:'downhill',minutes:120,openRuns:350}).perHour,175);
@@ -438,7 +464,7 @@ test('rock climbing filters recalculate the score, hide verified zeroes and leav
   assert.equal(activityRate(rock[0]).perHour,23);
   assert.equal(rank(rope,'best')[0].name,'Quincy Quarries');
   assert.equal(rank(rock,'best')[0].name,'Lincoln Woods');
-  assert.equal(picks(rope)[0].name,'Quincy Quarries');
+  assert.equal(rank(rope,'0')[0].name,'Quincy Quarries');
   assert.ok(!rock.some(p=>p.name==='Pinnacle Rock'));
   assert.equal(activityRate(both[3]),null);
   assert.equal(outdoorOptions(crags,[],false).length,0);
