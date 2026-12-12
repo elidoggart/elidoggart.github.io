@@ -3,21 +3,28 @@ import {getDocument,GlobalWorkerOptions,TextLayer} from './pdfjs/pdf.min.mjs';
 
 const local = path => new URL('./pdfjs/'+path,import.meta.url).href;
 GlobalWorkerOptions.workerSrc = local('pdf.worker.min.mjs');
+// An editor preview is an about:srcdoc frame with a local base URL.
+// Give PDF.js the same-origin worker directly so it doesn't build a blob script.
+if(location.protocol==='about:'){
+  GlobalWorkerOptions.workerPort=new Worker(GlobalWorkerOptions.workerSrc,{type:'module'});
+}
 
-export function createResumeViewer({resume,download,closeResume,icon,control,setupFullscreen}) {
+export function createPDFViewer({closeDocument,icon,control,setupFullscreen}) {
   const dialog = document.createElement('dialog');
   dialog.className='viewer resume-reader';
   dialog.autofocus=true;
   dialog.setAttribute('aria-labelledby','reader-title');
   dialog.innerHTML =
     '<div class="viewer-bar">'+
-      '<div class="viewer-album"><strong id="reader-title">Resume</strong><span class="viewer-position" aria-live="polite"></span></div>'+
+      '<div class="viewer-album"><strong id="reader-title"></strong><div class="reader-pages">'+
+        control('previous','Previous page',16)+'<span class="viewer-position" aria-live="polite"></span>'+
+        control('next','Next page',16)+'</div></div>'+
       '<div class="reader-zoom">'+control('minus','Zoom out',19)+
         '<button class="reader-scale" type="button" title="Reset zoom" aria-label="Reset zoom"></button>'+
         control('plus','Zoom in',19)+'<i></i>'+control('fit','Fit page',20)+'</div>'+
       '<div class="viewer-actions">'+
         '<a class="reader-original" target="_blank" rel="noopener" aria-label="Open original PDF in a new tab" title="Open original PDF">'+icon('original',20)+'</a>'+
-        '<a class="reader-download" title="Download resume" aria-label="Download resume">'+icon('download',22)+'</a>'+
+        '<a class="reader-download">'+icon('download',22)+'</a>'+
         control('full','Full screen',21)+control('close','Close viewer',25)+'</div></div>'+
     '<div class="reader-stage" tabindex="0" role="region" aria-labelledby="reader-title">'+
       '<div class="reader-paper"><div class="reader-sheet"></div></div>'+
@@ -28,16 +35,16 @@ export function createResumeViewer({resume,download,closeResume,icon,control,set
   const counter=find('.viewer-position');
   const close=find('.viewer-close');
   close.classList.add('viewer-dismiss');
-  close.onclick=closeResume;
-  find('.reader-original').href=resume.href;
-  find('.reader-download').href=download.href;
-  find('.reader-download').download=download.download;
+  close.onclick=closeDocument;
+  const prev=find('.viewer-previous'),next=find('.viewer-next');
+  prev.onclick=()=>goPage(pageNumber-1);
+  next.onclick=()=>goPage(pageNumber+1);
   const exitFullscreen=setupFullscreen(find('.viewer-full'));
-  dialog.addEventListener('cancel',event=>{event.preventDefault(); closeResume()});
-  stage.onclick=event=>{if(event.target===stage && !window.getSelection()?.toString())closeResume()};
+  dialog.addEventListener('cancel',event=>{event.preventDefault(); closeDocument()});
+  stage.onclick=event=>{if(event.target===stage && !window.getSelection()?.toString())closeDocument()};
   document.body.append(dialog);
 
-  let documentTask, pdf, pageNumber=1, zoom=1, mode='reading', source='', serial=0;
+  let documentTask, pdf, opener, pageNumber=1, zoom=1, mode='reading', serial=0;
   let pageWidth=816,pageHeight=1056;
   let renderTask,paintTimer,activePage,paintedDensity=0;
   const steps=[.25,.33,.4,.5,.6,.75,.9,1,1.1,1.25,1.5,1.75,2,2.5,3];
@@ -49,7 +56,8 @@ export function createResumeViewer({resume,download,closeResume,icon,control,set
     const x=(stage.scrollLeft+stage.clientWidth/2-paper.offsetLeft)/zoom;
     const y=(stage.scrollTop+stage.clientHeight/2-paper.offsetTop)/zoom;
     const atTop=stage.scrollTop<2;
-    zoom=mode==='page'?fitPage:mode==='width'?available:mode==='reading'?Math.min(1,available):next;
+    const readingWidth=pageWidth>pageHeight?fitPage:available;
+    zoom=mode==='page'?fitPage:mode==='width'?available:mode==='reading'?Math.min(1,readingWidth):next;
     zoom=Math.max(.1,Math.min(3,zoom));
     paper.style.width=pageWidth*zoom+'px';
     paper.style.height=pageHeight*zoom+'px';
@@ -57,14 +65,15 @@ export function createResumeViewer({resume,download,closeResume,icon,control,set
     scale.textContent=Math.round(zoom*100)+'%';
     minus.disabled=zoom<=steps[0]+.001;
     plus.disabled=zoom>=3;
-    const fitting=mode==='page';
+    const fitting=mode==='page'||(mode==='reading' && pageWidth>pageHeight && zoom===fitPage);
     fit.innerHTML=icon(fitting?'width':'fit',20);
     fit.title=fitting?'Fit width':'Fit page';
     fit.setAttribute('aria-label',fit.title);
     stage.scrollTop=reset||atTop?0:y*zoom+paper.offsetTop-stage.clientHeight/2;
     stage.scrollLeft=reset?(stage.scrollWidth-stage.clientWidth)/2:x*zoom+paper.offsetLeft-stage.clientWidth/2;
     clearTimeout(paintTimer);
-    if (activePage) paintTimer=setTimeout(()=>paint(activePage,serial).catch(fallback),120);
+    const version=serial;
+    if (activePage) paintTimer=setTimeout(()=>paint(activePage,version).catch(e=>fallback(e,version)),120);
   }
   function step(direction) {
     const target=direction>0?steps.find(s=>s>zoom+.001):steps.findLast(s=>s<zoom-.001);
@@ -128,8 +137,7 @@ export function createResumeViewer({resume,download,closeResume,icon,control,set
       layer.append(link);
     }
   }
-  async function draw(number) {
-    const version=++serial;
+  async function draw(number,version) {
     pageNumber=number;
     activePage=null;
     paintedDensity=0;
@@ -145,10 +153,8 @@ export function createResumeViewer({resume,download,closeResume,icon,control,set
     sheet.style.width=pageWidth+'px';
     sheet.style.height=pageHeight+'px';
     counter.textContent=String(number).padStart(2,'0')+' / '+String(pdf.numPages).padStart(2,'0');
-    if(pdf.numPages>1) {
-      find('.reader-back').disabled=number===1;
-      find('.reader-forward').disabled=number===pdf.numPages;
-    }
+    prev.disabled=number===1;
+    next.disabled=number===pdf.numPages;
     layout(zoom,true);
     await paint(page,version);
     if(version!==serial||!dialog.open)return;
@@ -163,56 +169,58 @@ export function createResumeViewer({resume,download,closeResume,icon,control,set
   }
   function goPage(n) {
     if(!pdf||n<1||n>pdf.numPages)return;
-    draw(n).catch(fallback);
+    const version=++serial;
+    draw(n,version).catch(e=>fallback(e,version));
   }
-  function fallback(error) {
-    if(!dialog.open)return;
+  function fallback(error,version) {
+    if(!dialog.open || version!==serial)return;
     console.error(error);
     // The original PDF remains available if this browser cannot render it.
-    location.assign(resume.href);
+    location.assign(opener.href);
   }
-  async function load() {
-    if (source!==resume.href || !documentTask) {
-      source=resume.href;
-      pdf=null;
-      documentTask?.destroy();
-      documentTask=getDocument({url:source,standardFontDataUrl:local('standard_fonts/'),
-        cMapUrl:local('cmaps/'),cMapPacked:true,wasmUrl:local('wasm/'),iccUrl:local('iccs/')});
-    }
-    pdf=await documentTask.promise;
-    if(!dialog.open)return;
-    if (pdf.numPages>1 && !find('.reader-back')) {
-      for(const d of [-1,1]){
-        const btn=document.createElement('button');
-        btn.type='button';
-        btn.className=d===-1?'reader-back':'reader-forward';
-        btn.setAttribute('aria-label',d===-1?'Previous page':'Next page');
-        btn.innerHTML=icon(d===-1?'previous':'next',16);
-        btn.onclick=()=>goPage(pageNumber+d);
-        counter.insertAdjacentElement(d===-1?'beforebegin':'afterend',btn);
-      }
-    }
-    await draw(1);
+  async function load(version) {
+    documentTask=getDocument({url:opener.href,standardFontDataUrl:local('standard_fonts/'),
+      cMapUrl:local('cmaps/'),cMapPacked:true,wasmUrl:local('wasm/'),iccUrl:local('iccs/')});
+    const loaded=await documentTask.promise;
+    if(version!==serial || !dialog.open)return;
+    pdf=loaded;
+    prev.hidden=next.hidden=pdf.numPages<2;
+    await draw(1,version);
   }
   return {
-    open(){
-      if(dialog.open)return;
+    open({link,title,filename}){
+      if(dialog.open && opener===link)return;
+      this.close();
+      opener=link;
+      const heading=find('#reader-title'),download=find('.reader-download');
+      heading.textContent=heading.title=title;
+      find('.reader-original').href=download.href=link.href;
+      download.download=filename;
+      download.title=link.matches('.resume-view')?'Download resume':'Download PDF';
+      download.setAttribute('aria-label',download.title);
+      prev.hidden=next.hidden=true;
+      counter.textContent='';
+      paper.setAttribute('aria-busy','true');
       mode='reading';
       dialog.showModal();
       dialog.focus({preventScroll:true});
       layout(1,true);
-      load().catch(fallback);
+      const version=++serial;
+      load(version).catch(e=>fallback(e,version));
     },
     close(){
       if(!dialog.open)return;
       serial++;
       clearTimeout(paintTimer);
       renderTask?.cancel();
+      documentTask?.destroy().catch(()=>{});
+      documentTask=pdf=renderTask=null;
       activePage=null;
       exitFullscreen();
       dialog.close();
       sheet.replaceChildren();
-      resume.focus({preventScroll:true});
+      if(!opener.closest('[hidden]'))opener.focus({preventScroll:true});
+      opener=null;
     }
   };
 }

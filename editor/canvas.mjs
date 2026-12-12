@@ -71,6 +71,7 @@ export function createCanvas({desk,iframe,getData,isTemplate,markTemplate,change
   button('add-entry').disabled=preview||!c.section;button('add-role').disabled=preview||!c.entry||c.entry.roles.length>=20;
   button('add-text').disabled=preview||(!c.rp&&!c.p.match(/^sections\[\d+\]\.blocks\[/));button('add-image').disabled=preview||(!c.entry&&!c.rp);
   button('add-content').disabled=preview||!c.rp;
+  if(desk)button('add-pdf').disabled=preview||!c.rp;
   button('edit-details').disabled=preview||!selected;
   const pos=arrayLocation();button('move-up').disabled=preview||!pos||pos.index===0||pos.path==='sections';button('move-down').disabled=preview||!pos||pos.index===pos.array.length-1||pos.path==='sections';button('remove-selection').disabled=preview||!removable();
   const group=groupAt(pos);

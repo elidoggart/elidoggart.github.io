@@ -14,7 +14,7 @@ import {signIn} from './auth-client.mjs';
 import {createStats} from './stats.mjs';
 import {render} from '../lib/render.mjs';
 import {element,mountForm,showErrors,describeError,confirmChange} from './form.mjs';
-import {itemName} from './friendly.mjs';
+import {itemName,uniqueID} from './friendly.mjs';
 import {editorData,validateDraft,readTemplateIDs,templateMetadata,unfinishedEntries} from './templates.mjs';
 import {draftKey,getImages,putImage,optimizeImage,makeZip,readZip} from './drafts.mjs';
 const $=s=>document.querySelector(s),clone=structuredClone;
@@ -120,6 +120,31 @@ function form(){
  root.append(element('p',{class:'help',text:friendly?(active==='resources'?'Edit the links used on your page, or add a new link. To place one, open a role or details section and choose Add content → Link.':'Edit the fields below. Your website’s fonts, colors and layout are taken care of.'):(section?'Expand an entry to edit. Move up/down to reorder. Undo restores removed items. Stable IDs preserve existing links.':'Edit content fields below. The portfolio’s typography, colors and layout remain controlled by templates.')}));
  const body=element('div');root.append(body);mountForm(body,{data:value,def,path,referenceData:data,onChange:changed,friendly,labels:friendly&&active==='resources'?{label:'Link text'}:{},renderField:active==='resources'?resourceField:undefined,omit:['portfolio.site.resume','portfolio.site.resumeFilename','portfolio.site.resumeLabel']});
 }
+// Use the existing PDF review, storage and publishing path. Commit the
+// resource and its placement together so a single Undo removes both.
+if(studio)$('#add-pdf').onclick=()=>{
+ const target=canvas.blockTarget(),input=$('#insert-pdf');
+ if(!target||!canvas.context().rp||canvas.isPreview()||input.disabled||operation)return;
+ const blocks=at(data,target.path),ticket=revision;
+ if(blocks.length>=100||data.resources.length>=200){
+  status('This section or the link library is full. Remove an item before adding a PDF.',true);return;
+ }
+ pdfUpload({input,title:'Add PDF',nameLink:true,status,setBusy:value=>{busy+=value?1:-1;},
+  onAccept:async(candidate,label)=>{
+   await putImage(candidate.src,candidate.blob);
+   if(revision!==ticket||at(data,target.path)!==blocks||operation||canvas.isPreview()){
+    throw Error('The draft changed. Select the destination and add the PDF again.');
+   }
+   cacheAsset(candidate.src,candidate.blob);
+   const id=uniqueID(data,'pdf');
+   canvas.mutate(()=>{
+    data.resources.push({id,url:candidate.src,label,note:'',download:candidate.filename,newTab:true});
+    blocks.splice(target.index,0,{type:'resource',resource:id});
+   },{path:target.path+'['+target.index+']',kind:'block'});
+   canvas.revealSelection();
+  }});
+ input.click();
+};
 function resourceField({key,value,path,set}){
  if(key!=='url')return;
  const resource=data.resources[Number(path.match(/resources\[(\d+)\]/)[1])];
