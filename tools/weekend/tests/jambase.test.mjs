@@ -168,7 +168,7 @@ test('fail closed on missing quota, a smaller plan, unconfigured key and malform
   const f=fixture();
   const invalid=query();
   invalid.set('lat','41.234');
-  for(const q of [invalid,query([0,1,2,3,4,5]),query([16]),query([-1]),query([0],2000),new URLSearchParams()]){
+  for(const q of [invalid,query([0,1,2,3,4,5]),query([91]),query([-1]),query([0],2000),new URLSearchParams()]){
     assert.equal(await f.search(q),null);
   }
   assert.deepEqual(await concertCache({...f.options,store:f.store})(query()),{days:[]});
@@ -263,4 +263,65 @@ test('preserve primary ticket links exactly and fall back only to the JamBase ev
   ]);
   const {days}=await f.search(query([1]));
   assert.deepEqual(days[0].events.map(e=>[e.url,e.hasTicket]),[[primary,true],['https://www.jambase.com/show/2',false]]);
+});
+
+test('the Worker accepts the final calendar day, caches it for seven days and rejects the next day',async()=>{
+  const f=fixture();
+  assert.equal(day(90),'2027-03-11');
+  f.reply=()=>page([concert(1,90)]);
+  const q=query([90]);
+  assert.equal((await f.search(q)).days[0].events[0].date,day(90));
+  assert.equal(await f.search(query([91])),null);
+  f.time+=7*24*hour-1;
+  await f.search(q);
+  assert.equal(f.requests.length,1);
+  f.time++;
+  await f.search(q);
+  assert.equal(f.requests.length,2);
+  assert.ok(f.requests[1].dateModifiedFrom);
+});
+
+test('listener lookup batches only cached headliners, ignores ambiguous names, and never sends the key',async()=>{
+  const f=fixture();
+  f.reply=()=>page(['Club Band','Common','Club Band','Other'].map((name,i)=>concert(i+1,1,{
+    performer:[{name:'Support'},{name,'x-isHeadliner':true}]})));
+  const params=query([1]),listen=query([1]);
+  listen.set('listeners',0);
+  const requests=[];
+  const api=concertCache({key:'preview-secret',store:f.store,now:f.options.now,fetcher:async(url,options)=>{
+    if(url.startsWith('https://api.data.jambase.com/'))return f.options.fetcher(url,options);
+    requests.push([url,options]);
+    if(url.startsWith('https://musicbrainz.org/'))return Response.json({artists:[
+      {name:'Club Band',id:'a'},{name:'Common',id:'b'},{name:'Common',id:'c'},{name:'Other tribute',id:'d'}]});
+    return Response.json([{artist_mbid:'a',total_user_count:1234,total_listen_count:87654}]);
+  }});
+  assert.deepEqual(await api(listen),{listeners:{},next:null});
+  assert.equal(f.requests.length,0);
+  assert.equal((await api(params)).days[0].events[0].lead,'Club Band');
+  const [first,second]=await Promise.all([api(listen),api(listen)]);
+  assert.deepEqual(first,{listeners:{'jb-jambase:1':1234,'jb-jambase:3':1234},next:null});
+  assert.deepEqual(second,first);
+  assert.equal(requests.length,2);
+  assert.ok(!JSON.stringify(requests).includes('preview-secret'));
+  assert.ok(!requests[0][0].includes('Support'));
+  assert.deepEqual(JSON.parse(requests[1][1].body),{artist_mbids:['a']});
+  assert.equal(f.requests.length,1);
+  assert.equal(f.store.get('usage').used,1);
+  f.time+=31*24*hour;
+  const active=query([32]);active.set('listeners',0);
+  assert.deepEqual(await api(active),{listeners:{},next:null});
+});
+
+test('unavailable listener data leaves concerts available and backs off',async()=>{
+  const f=fixture();
+  f.reply=()=>page([concert(101)]);
+  const q=query([1]);
+  await f.search(q);
+  q.set('listeners',0);
+  let n=0;
+  const get=concertCache({key:'preview-secret',store:f.store,now:f.options.now,fetcher:async()=>{n++;throw Error('offline')}});
+  assert.deepEqual((await get(q)).listeners,{});
+  assert.deepEqual((await get(q)).listeners,{});
+  assert.equal(n,1);
+  assert.equal(f.requests.length,1);
 });

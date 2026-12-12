@@ -147,3 +147,21 @@ test('snow cover uses depth first, penalizes thin trails, and keeps unknown cond
   assert.deepEqual(rank([closed,low,thin],'drive'),[thin,low,closed]);
   assert.deepEqual(picks([closed,low,thin]),[thin]);
 });
+
+test('distant selections skip forecasts and ski history, mixed trips keep day positions',async t=>{
+  const start='2026-12-20';
+  t.mock.timers.enable({apis:['Date'],now:new Date(start+'T08:00:00').getTime()});
+  const calls=providers(t);
+  const tour={...trail,kind:'touring',lat:43.82};
+  const far=plus(start,87),cutoff=plus(start,15);
+  const [distant]=await conditions(origin,[far],[tour]);
+  assert.deepEqual(distant.days,[null]);
+  assert.equal(distant.lowSnow,false);
+  assert.equal(distant.snow.byDate[far].amount,null);
+  assert.deepEqual(calls.weather,[]);
+  assert.deepEqual(calls.history,[]);
+  const [mixed]=await conditions(origin,[cutoff,plus(start,16),far],[tour]);
+  assert.equal(mixed.days[0].temp,55);
+  assert.deepEqual(mixed.days.slice(1),[null,null]);
+  assert.ok(calls.weather.length&&calls.weather.every(([,end])=>end<=cutoff));
+});

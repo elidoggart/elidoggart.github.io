@@ -38,6 +38,26 @@ A wider radius or incomplete removal history needs a fresh search.
 A reschedule outside the queried dates can only be detected when the new listing
 or a removal appears in a response.
 
+## Dates and artist matching
+
+Select up to five days through the same calendar date three months ahead.
+The final day clamps to month end. Only the first 16 days can receive weather.
+
+After displaying the shows, the client asks for artist statistics in pages of
+200 cached shows. This lookup never calls JamBase. Only public artist names
+go to [MusicBrainz](https://musicbrainz.org/doc/MusicBrainz_API/Search), in
+groups of up to 25, with at least 1.15 seconds between searches. We use the
+first headliner or first billed artist. We skip ambiguous and fuzzy matches.
+For a single exact name match, we send the public artist identifier to
+[ListenBrainz](https://listenbrainz.readthedocs.io/en/latest/users/api/popularity.html)
+and read the all-time unique user count. Results are shared for 30 days,
+unmatched names for seven days, and temporary failures for eight hours.
+
+The browser uses public venue capacities from `tools/weekend/lib/venue-sizes.mjs`
+only when listener counts are unavailable. Each entry cites its source
+and matches a specific room and town. A show with neither gets a neutral
+25 popularity points. Drive and preference scoring stays in the browser.
+
 ## Test locally
 
 Run `node --test tools/weekend/tests/jambase.test.mjs` for offline tests.

@@ -6,7 +6,7 @@ import {isSki,estimatedSnow,snowSource,snowByDay,tourCover} from './snow.mjs';
 import snapshot from './open.json' with {type:'json'};
 import reports from '../reports.json' with {type:'json'};
 import {example} from './places.mjs';
-import {drive, summarize, candidates, isoDay, plus, miles} from './planner.mjs';
+import {drive, summarize, candidates, isoDay, plus, miles, forecastEnd} from './planner.mjs';
 
 const states = 'AL Alabama|AK Alaska|AZ Arizona|AR Arkansas|CA California|CO Colorado|CT Connecticut|DE Delaware|DC District of Columbia|FL Florida|GA Georgia|HI Hawaii|ID Idaho|IL Illinois|IN Indiana|IA Iowa|KS Kansas|KY Kentucky|LA Louisiana|ME Maine|MD Maryland|MA Massachusetts|MI Michigan|MN Minnesota|MS Mississippi|MO Missouri|MT Montana|NE Nebraska|NV Nevada|NH New Hampshire|NJ New Jersey|NM New Mexico|NY New York|NC North Carolina|ND North Dakota|OH Ohio|OK Oklahoma|OR Oregon|PA Pennsylvania|RI Rhode Island|SC South Carolina|SD South Dakota|TN Tennessee|TX Texas|UT Utah|VT Vermont|VA Virginia|WA Washington|WV West Virginia|WI Wisconsin|WY Wyoming'.split('|');
 const stateName = Object.fromEntries(states.map(s=>[s.slice(0,2),s.slice(3)]));
@@ -304,7 +304,8 @@ export const concertEndpoint=preview?'./concerts.json':typeof __CONCERT_ENDPOINT
 
 export async function concertListings({origin,dates,limit,rows},endpoint=concertEndpoint){
   if(!endpoint)return null;
-  const data=await getJSON(endpoint+'?'+concertQuery(origin,dates,limit),30000);
+  const url=endpoint+'?'+concertQuery(origin,dates,limit);
+  const data=await getJSON(url,30000);
   const days=data.days.filter(d=>dates.includes(d.date)&&Array.isArray(d.events)&&Number.isFinite(d.checked));
   if(!days.length)return null;
   const nearby=days.flatMap(day=>day.events.filter(p=>p.kind==='music'&&p.date===day.date&&p.jambase&&
@@ -314,7 +315,17 @@ export async function concertListings({origin,dates,limit,rows},endpoint=concert
   // A complete day with zero results must also supersede the snapshot.
   const keep=rows.filter(p=>p.kind!=='music'||!days.some(day=>day.date===p.date));
   return {rows:keep.concat(shows),stale:days.some(d=>d.stale),partial:days.length<dates.length,
-    checked:Math.min(...days.map(d=>d.checked))};
+    stats:shows.length&&data.artistStats?url:null,checked:Math.min(...days.map(d=>d.checked))};
+}
+
+export async function concertListeners(url,receive){
+  let offset=0;
+  while(Number.isSafeInteger(offset)){
+    const data=await getJSON(url+'&listeners='+offset,40000);
+    if(!receive(data.listeners||{}))break;
+    if(!(data.next>offset))break;
+    offset=data.next;
+  }
 }
 
 async function ticketmaster(origin,dates,limit){
@@ -362,21 +373,25 @@ export async function conditions(origin,dates,places,{deferClosed=false,limit=In
   const routeFor=await routes(origin,places);
   const reachable=places.filter(p=>routeFor(p).mi<=limit);
   const weather=reachable.filter(p=>!indoor(p)&&!(deferClosed&&p.closed));
-  const readings=await forecasts(weather,dates,today);
+  const end=forecastEnd(today);
+  const inRange=dates.filter(date=>date>=today&&date<=end);
+  // Keep the original day indices for mixed trips. Don't even request ski
+  // history when none of the selected days can have a forecast.
+  const readings=weather.length&&inRange.length?await forecasts(weather,inRange,today):new Map();
   return reachable.map(p=>{
     const route=routeFor(p);
     if(deferClosed&&p.closed)return {...p,...route,days:[],snow:null};
     const forecast=readings.get(point(p));
-    const days=indoor(p)?[]:dates.map(date=>date<today||!forecast?
+    const days=indoor(p)?[]:dates.map(date=>date<today||date>end||!forecast?
       null:summarize(forecast.hourly,p.kind,date));
     const snow=isSki(p)?snowSource(p,reports[p.name],forecast?.model):null;
     if(snow)snow.byDate=snowByDay(snow,forecast?.hourly,dates,today);
     if(p.kind==='touring'){
-      for(const date of dates){
+      for(const date of inRange){
         const cover=tourCover(snow,forecast?.hourly,date,today);
         snow.byDate[date].cover=cover;
       }
-      const lowSnow=dates.length>0&&dates.every(d=>snow.byDate[d].cover.low);
+      const lowSnow=inRange.length>0&&inRange.every(d=>snow.byDate[d].cover.low);
       return {...p,...route,days,snow,lowSnow};
     }
     return {...p,...route,days,snow};

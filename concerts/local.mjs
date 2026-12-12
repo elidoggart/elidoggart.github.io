@@ -9,9 +9,14 @@ export async function localConcerts(key,file=new URL('../.local/concerts.json',i
     if(error.code!=='ENOENT')throw error;
     return {};
   });
-  async function save(){
+  let pending=Promise.resolve();
+  async function write(){
     await fs.writeFile(temp,JSON.stringify(data),{mode:0o600});
     await fs.rename(temp,file);
+  }
+  function save(){
+    pending=pending.catch(()=>{}).then(write);
+    return pending;
   }
   const store={
     get:name=>data[name],

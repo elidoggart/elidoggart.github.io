@@ -1,4 +1,6 @@
 import {provider} from './jambase.mjs';
+import {listenerLookup} from './listeners.mjs';
+import {planningEnd} from '../tools/weekend/lib/date-window.mjs';
 import {driveLimits} from '../tools/weekend/lib/concert-query.mjs';
 
 // One shared ceiling for all visitors, regions and event pages per JamBase billing month.
@@ -13,14 +15,15 @@ export function freshness(daysAway){
   return (daysAway>14?168:daysAway>7?72:daysAway>=2?24:6)*hour;
 }
 
-function parse(params,today){
+function parse(params,todayISO){
+  const today=dayNumber(todayISO),last=dayNumber(planningEnd(todayISO));
   const lat=Number(params.get('lat')),lon=Number(params.get('lon')),limit=Number(params.get('limit'));
   const dates=[...new Set((params.get('dates')||'').split(','))].sort();
   if(!Number.isInteger(lat-0.5)||!Number.isInteger(lon-0.5)||Math.abs(lat)>=90||Math.abs(lon)>=180||
       !driveLimits.includes(limit)||!dates.length||dates.length>5)return;
   for(const date of dates){
     const n=dayNumber(date);
-    if(!Number.isInteger(n)||n<today||n>today+15||new Date(n*day).toISOString().slice(0,10)!==date)return;
+    if(!Number.isInteger(n)||n<today||n>last||new Date(n*day).toISOString().slice(0,10)!==date)return;
   }
   return {lat,lon,dates,radius:limit+50,prefix:'region/'+lat+'/'+lon+'/'};
 }
@@ -85,13 +88,15 @@ async function merge(store,region,entries,group,checked,{updates,replace}){
   for(const [key,value] of Object.entries(writes))entries.set(key,value);
 }
 
-export function concertCache({key,store,fetcher=fetch,now=Date.now}){
+export function concertCache({key,store,fetcher=fetch,now=Date.now,pause}){
   const api=provider(key,fetcher);
+  const ratings=listenerLookup({store,fetcher,now,pause});
   async function search(params){
     if(!key)return {days:[]};
-    const time=now(),today=dayNumber(eastern.format(time));
-    const region=parse(params,today);
+    const time=now(),todayISO=eastern.format(time),today=dayNumber(todayISO);
+    const region=parse(params,todayISO);
     if(!region)return null;
+    if(params.has('listeners'))return ratings(region,Number(params.get('listeners')));
     const entries=await store.list({prefix:region.prefix});
     const expired=[...entries.keys()].filter(k=>dayNumber(k.slice(-10))<today);
     if(expired.length){
@@ -116,17 +121,19 @@ export function concertCache({key,store,fetcher=fetch,now=Date.now}){
     for(const date of region.dates){
       const item=entries.get(region.prefix+date);
       if(!item||item.radius<region.radius)continue;
-      days.push({date,checked:item.checked,events:item.events,
+      days.push({date,checked:item.checked,events:item.events.map(({headliners,venueId,capacity,...event})=>event),
         stale:now()-item.checked>=freshness(dayNumber(date)-today)});
     }
-    return {days};
+    return days.length?{days,artistStats:true}:{days};
   }
   // One queue per store. Concurrent or overlapping misses re-read any
   // finished pages before deciding whether there is still work to do.
-  let tail=Promise.resolve();
+  // Listener lookups are rate-limited separately so they never block event results.
+  const queues={concerts:Promise.resolve(),artists:Promise.resolve()};
   return params=>{
-    const result=tail.then(()=>search(params));
-    tail=result.catch(()=>{});
+    const queue=params.has('listeners')?'artists':'concerts';
+    const result=queues[queue].then(()=>search(params));
+    queues[queue]=result.catch(()=>{});
     return result;
   };
 }

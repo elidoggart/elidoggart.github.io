@@ -9,7 +9,7 @@ import {
   Wind, Droplets, X, ArrowRight, Maximize2, ArrowDown, ArrowUp, Snowflake, Clock3, House, BrickWall, Landmark, Dices
 } from 'lucide-react';
 import {example,activities,checked} from './lib/places.mjs';
-import {weekends,pretty,rank,picks,activityRate,trailMileCap,climbTypes,climbLabels,selectedClimbs,outdoorOptions,duration,preferences,allowedDates,isoDay} from './lib/planner.mjs';
+import {weekends,pretty,rank,picks,activityRate,trailMileCap,climbTypes,climbLabels,selectedClimbs,outdoorOptions,duration,preferences,allowedDates,isoDay,forecastEnd,plus} from './lib/planner.mjs';
 import {isSki} from './lib/snow.mjs';
 import {indoor,emptyTaste,readInterests,matchActivity,rankInside} from './lib/inside.mjs';
 import {useMountainConditions} from './lib/mountain-directory.jsx';
@@ -17,7 +17,7 @@ import {passLabel,passMatches,passSites,statusDate,closureLabel} from './lib/res
 import {SkiBoard} from './lib/ski-board.jsx';
 import {shortDate,DatePicker,SnowControls,SkiPassMenu,SportMenu,Interests,stamp} from './lib/controls.jsx';
 import {driveLimits} from './lib/concert-query.mjs';
-import {geocode,locate,plan,openResorts,weatherLimited,concertEndpoint,concertListings} from './lib/services.mjs';
+import {geocode,locate,plan,openResorts,weatherLimited,concertEndpoint,concertListings,concertListeners} from './lib/services.mjs';
 
 const icons={downhill:CableCar,touring:MountainSnow,bike:Bike,pack:Footprints,climb:Mountain,music:Music2,gym:BrickWall,museum:Landmark,games:Dices};
 const notes={
@@ -155,6 +155,7 @@ function weatherColors({tempBand,wetness,label}){
   return label==='Storm'?'wx-Storm':'wx-'+tempBand+' wx-'+wetness;
 }
 function WeatherCell({day,date,snow}){
+  if(!day&&date>forecastEnd())return <span className="weather-cell" title="Outside the forecast window"><small>{pretty(date)}</small>—</span>;
   const colors=day?weatherColors(day):'';
   const context=snow?.forecast?'Snow by 9 am local':'Snow in the last 48 hours';
   const title=day?[day.why,day.condition,day.chance+'% precipitation',day.wind+' mph wind'].join(' · '):'Forecast unavailable';
@@ -296,7 +297,7 @@ function Row({place:p,n,dates,active,onSelect,saved,onSave}){
       </span>
       <span className="drive">{distance(p)}<small>{duration(p.minutes)}</small></span>
       {p.lowSnow?<span className="closed-status">Low snow</span>:p.closed?<span className="closed-status">{p.closure.reason}</span>:inside?<span className="match">{p.match==null?'—':p.match+'%'}</span>:
-        <span className="day-strip">{p.days.map((d,i)=><WeatherCell key={i} day={d} date={dates[i]} snow={p.snow?.byDate[dates[i]]}/>)}</span>}
+        dates.length>0&&<span className="day-strip">{p.days.slice(0,dates.length).map((d,i)=><WeatherCell key={i} day={d} date={dates[i]} snow={p.snow?.byDate[dates[i]]}/>)}</span>}
     </button>
     {p.jambase&&<ShowLink place={p} className="show-link"/>}
     <Save place={p} onSave={onSave} saved={saved}/>
@@ -323,16 +324,19 @@ function Details({place,number,dates,origin,onSave,saved,focus}){
     </div>
     {p.kind==='downhill'&&<div className="affiliation">{p.pass?<Link href={p.passUrl||passSites[p.pass]}>{passLabel(p)} ↗</Link>:passLabel(p)}
       <Link href={p.statusUrl}>{p.closed?closureLabel(p):p.openRuns+' of '+p.totalRuns+' trails open'} ↗</Link></div>}
-    {p.snow&&<Snowfall p={p}/>}
+    {p.snow&&focus<=forecastEnd()&&<Snowfall p={p}/>}
     {p.lowSnow&&<p className="note">Low snow estimate for the selected dates. Check local trail reports for access.</p>}
     {p.schedule&&<VenueHours place={p}/>}
-    {p.kind==='downhill'&&p.closed&&!loaded?<p className="note" role="status">Loading forecast…</p>:indoor(p)?<div className="match-detail">
+    {!indoor(p)&&dates[0]>forecastEnd()?<p className="note">Weather for {pretty(dates[0])} is expected around {pretty(plus(dates[0],-15))}.</p>:p.kind==='downhill'&&p.closed&&!loaded?<p className="note" role="status">Loading forecast…</p>:indoor(p)?<div className="match-detail">
       {p.schedule?<div className="venue-interests">
         <h3>{p.match==null?'Interests':p.match+'% match'}</h3>
         <span>{p.styles.join(' · ')}</span>
       </div>:<>
-        <h3>{p.match==null?'Find your matches':p.match+'% match'}</h3>
-        <p>{p.match==null?'Choose your interests to see a match score.':p.matched+' · '+p.interest+' points for interests.'}</p>
+        <h3>{p.match}% match</h3>
+        <p>Drive {Math.round(p.rating.distancePoints)}/50 · Popularity {Math.round(p.rating.popularityPoints)}/50{p.rating.bonus?' · '+p.matched+' +'+p.rating.bonus:''}</p>
+        <p>{p.listeners?<>{p.lead||p.artists?.[0]} · {p.listeners.toLocaleString('en-US')} unique <Link href="https://listenbrainz.org/">ListenBrainz</Link> {p.listeners===1?'listener':'listeners'} · All time</>:
+          p.rating.venue?<><Link href={p.rating.venue.source}>Venue capacity</Link> · {p.rating.venue.size.toLocaleString('en-US')} · Popularity estimate</>:
+          'Popularity unknown · Neutral score'}</p>
         {!!p.styles.length&&<p>{p.styles.join(' · ')}</p>}
       </>}
     </div>:<>
@@ -351,7 +355,7 @@ function Details({place,number,dates,origin,onSave,saved,focus}){
                 {snow.cover.depth!=null?'≈ '+inches(Math.round(snow.cover.depth*10)/10)+' on ground at 9 am':'Snow depth unknown'}
                 {snow.cover.low?' · Low snow':snow.cover.thin?' · Thin base':''}
               </p>}
-              {dates.length<=2&&<p className="why">{d.why}</p>}</>:<p>Forecast unavailable</p>}
+              {dates.length<=2&&<p className="why">{d.why}</p>}</>:<p>{date>forecastEnd()?'Forecast expected around '+pretty(plus(date,-15)):'Forecast unavailable'}</p>}
           </section>;
         })}
       </div>
@@ -389,6 +393,11 @@ function Scoring(){
       <p>For a rate <i>r</i> and neutral rate <i>n</i>, the adjustment is <b>4 × (r − n) / (r + n)</b>. It stays within four points either way. Missing counts or mileage get no adjustment.</p>
       <p>Rock climbing counts only the styles you select. With both enabled, we add top-rope routes and boulder problems before dividing by driving hours. A climb tagged with both styles may count twice. Unknown style counts are neutral. Guide listings may include access restrictions.</p>
       <p>We use published network totals first. A + marks a lower bound. ≈ marks approximate distances, including mapped estimates. Named ski tours may show a specific route. Select the mileage for its source. The backpack marks documented backcountry tent sites. The Backpacking filter hides hikes with explicit restrictions on backcountry camping. Areas with unknown rules stay visible. Check permits and seasonal restrictions before you go.</p>
+      <h3>Concerts</h3>
+      <p>Driving distance and artist popularity each contribute up to 50 points. The drive earns 2,500 / (50 + miles), so a 50-mile trip earns 25.</p>
+      <p>We look up the headliner or first billed artist by name on <Link href="https://musicbrainz.org/">MusicBrainz</Link>. For a unique match, we use the number of distinct <Link href="https://listenbrainz.readthedocs.io/en/latest/users/api/popularity.html">ListenBrainz listeners</Link> across all time. This sample can miss local acts and artists with similar names. Every tenfold increase in listeners adds 10 points, up to 50 at 100,000 listeners.</p>
+      <p>Without a reliable listener count, we use a published venue capacity as a rough estimate of live draw. The formula is 50 × capacity / (600 + capacity). If neither is available, the show gets 25 popularity points.</p>
+      <p>A favorite artist adds 25 points, otherwise a matching genre adds 10. The total is capped at 100.</p>
       <h3>Other ways to sort</h3>
       <p>Best weather ignores driving and terrain. Shortest drive uses road distance. Snow sorting uses the selected ski day. Indoor matches use the interests you enter.</p>
     </dialog>
@@ -416,7 +425,7 @@ function Info({dialog,checkedAt}){
     <p>The <Link href="mountains.json">regional directory extract</Link> covers mapped downhill areas within 1,000 straight-line miles of Boston. It includes small and private hills. A directory entry alone does not establish opening or public access. Snow reports cover a subset of the directory.</p>
     <p>Directory data from <Link href="https://openskidata.org/">OpenSkiData</Link>, © <Link href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</Link>, <Link href="https://openskimap.org/">OpenSkiMap.org</Link> and <Link href="https://skimap.org/">Skimap.org</Link>, under the <Link href="https://opendatacommons.org/licenses/odbl/1-0/">Open Database License</Link>. Pass directories from <Link href={passSites.Indy}>Indy</Link>, <Link href={passSites.Epic}>Epic</Link> and <Link href={passSites.Ikon}>Ikon</Link>.</p>
     <h3>Indoor matches</h3>
-    <p>My interests uses the names and categories you enter. A favorite artist, climbing style, museum topic or game venue feature earns 95 points. A matching genre earns 80. Distance breaks ties. A dash means you haven’t chosen interests for that activity yet.</p>
+    <p>Concert matches weigh driving distance and artist popularity equally, with a bonus for favorite artists or genres. See How trips are scored for the calculation. A matching indoor climbing style, museum topic or game venue feature earns 95 points. Distance breaks ties. A dash means you haven’t chosen interests for that activity yet.</p>
     <p>Indoor places show regular public hours in local time for each selected date. Schedules were checked Dec 11, 2026 and include some holiday changes. A closing time after midnight belongs to the day the venue opens. Places closed on all selected dates appear last. Contact the venue to confirm private bookings.</p>
     {concertEndpoint&&<p>JamBase searches share listings by region and date. Only the center of a one-degree area, the drive limit and the dates go to the concert service. When you look for shows, listings refresh after six hours for today and tomorrow, daily for days 2–7, every three days for days 8–14 and weekly after that.</p>}
     <p>Selected Northeast shows were checked {checked} for Dec 12–13 and 19–20, 2026. See the show link for changes and availability. Spotify Live Events uses its own location setting.</p>
@@ -452,8 +461,17 @@ function useConcerts(results,enabled){
   useEffect(()=>{
     if(!enabled||!concertEndpoint)return;
     let current=true;
-    concertListings(results).catch(()=>null).then(listings=>{
-      if(current)setResponse({results,listings});
+    concertListings(results).catch(()=>null).then(async listings=>{
+      if(!current)return;
+      setResponse({results,listings});
+      if(!listings?.stats)return;
+      let rows=listings.rows;
+      await concertListeners(listings.stats,counts=>{
+        if(!current)return false;
+        rows=rows.map(p=>counts[p.id]>0?{...p,listeners:counts[p.id]}:p);
+        return true;
+      }).catch(()=>{ /* Keep venue estimates while listening data is unavailable. */ });
+      if(current)setResponse({results,listings:{...listings,rows,stats:null}});
     });
     return ()=>{current=false};
   },[results,enabled]);
@@ -544,7 +562,10 @@ function App(){
     setOrder(k);setSelection('');
   }
   const {origin,dates}=results;
-  const focus=dates.includes(skiDate)?skiDate:dates[0];
+  const through=forecastEnd();
+  const weatherDates=dates.filter(d=>d<=through);
+  const hasForecastDates=weatherDates.length>0;
+  const focus=weatherDates.includes(skiDate)?skiDate:dates[0];
   const future=focus>isoDay();
   const inside=board==='inside',skiBoard=board==='ski';
   const includeShows=inside&&(indoorFilter==='all'||indoorFilter==='music');
@@ -555,7 +576,7 @@ function App(){
   const noSports=outside&&!sports.length;
   const skiing=outside&&sports.length>0&&sports.every(kind=>isSki({kind}));
   const downhillOnly=outside&&sports.length===1&&sports[0]==='downhill';
-  const singleDay=dates[order]||(order==='snow'&&skiing?focus:null);
+  const singleDay=weatherDates[order]||(order==='snow'&&skiing&&hasForecastDates?focus:null);
   const filteredRows=useMemo(()=>outside?outdoorOptions(rows,climbing,backpacking):rows,[rows,climbing,backpacking,outside]);
   const matches=useMemo(()=>filteredRows.filter(p=>
     (skiBoard?p.kind==='downhill':inside?indoor(p)&&(indoorFilter==='all'||p.kind===indoorFilter):sports.includes(p.kind))&&
@@ -564,7 +585,7 @@ function App(){
       {...p,lowSnow:singleDay?!!p.snow.byDate[singleDay]?.cover?.low:p.lowSnow,snow:{...p.snow,focus:{...p.snow.byDate[focus],likelyRain:p.days[dates.indexOf(focus)]?.likelyRain}}}:p),
     [filteredRows,inside,skiBoard,indoorFilter,sports,pass,onlySaved,saved,taste,focus,dates,singleDay]);
   const sortOptions=inside?[['match','Best match'],['drive','Shortest drive'],...(includeShows?[['date','Show date']]:[])]:
-    [...(allSports&&!onlySaved?[['picks','Top picks']]:[]),['best','Best trip'],['weather','Best weather'],...(skiing?[['snow',future?'Snow by 9 am':'Last 48h snow']]:[]),['drive','Shortest drive'],...dates.map((d,i)=>[String(i),shortDate(d)])];
+    !hasForecastDates?[['drive','Shortest drive']]:[...(allSports&&!onlySaved?[['picks','Top picks']]:[]),['best','Best trip'],['weather','Best weather'],...(skiing?[['snow',future?'Snow by 9 am':'Last 48h snow']]:[]),['drive','Shortest drive'],...weatherDates.map((d,i)=>[String(i),shortDate(d)])];
   const sorting=sortOptions.some(([k])=>k===order)?order:sortOptions[0][0];
   const visible=useMemo(()=>{
     if(inside)return rankInside(matches,sorting);
@@ -587,7 +608,7 @@ function App(){
     if(selectedClosed)shown.push({...visible[selectedClosed-1],rowNumber:selectedClosed});
     return shown;
   },[visible,availableCount,closedCount,lowCount,selectedClosed]);
-  const noWeather=matches.some(p=>p.days.some(d=>!d));
+  const noWeather=matches.some(p=>p.days.some((d,i)=>!d&&i<weatherDates.length));
   const isEstimate=matches.some(p=>p.estimate);
   const details=(p,n)=><Details place={p} focus={focus} number={n} origin={origin} dates={dates} saved={saved.has(p.id)} onSave={save}/>;
   const mapPanel=active&&<>
@@ -595,7 +616,7 @@ function App(){
     {details(active,index)}
   </>;
   const showAll=sorting==='picks'&&matches.length>visible.length;
-  const renderRow=(p,i)=><Row key={p.id} place={p} n={i+1} dates={dates} active={active.id===p.id}
+  const renderRow=(p,i)=><Row key={p.id} place={p} n={i+1} dates={inside?dates:weatherDates} active={active.id===p.id}
     onSelect={id=>{setSelection(id);if(mobile)setShowMap(true)}} saved={saved.has(p.id)} onSave={save}/>;
   const concertSearch='https://www.ticketmaster.com/search?q='+encodeURIComponent(origin.label==='Current location'?'concerts':'concerts in '+origin.label);
   const liveShows=rows.some(p=>p.ticketmaster);
@@ -671,17 +692,21 @@ function App(){
       <Interests taste={taste} onSave={saveTaste}/>
     </nav>}
     {(skiBoard||skiing)&&<SnowControls WeatherCell={WeatherCell} report={skiBoard} origin={origin} terrain={results.terrain} checkedAt={results.checkedAt} pass={pass} onPick={choosePass}
-      dates={dates} focus={focus} onFocus={setSkiDate} touring={skiing&&!sports.includes('downhill')}/>}
+      dates={dates} weatherDates={weatherDates} focus={focus} onFocus={setSkiDate} touring={skiing&&!sports.includes('downhill')}/>}
+    {!inside&&!busy&&weatherDates.length<dates.length&&<p className="forecast-status future-dates" role="status">
+      Forecasts run through {pretty(through)}. {hasForecastDates?'Only dates with forecasts count toward weather rankings.':'Showing places by driving distance.'}
+      {(skiBoard||sports.includes('downhill'))?' Resort status reflects current conditions.':''}
+    </p>}
     {skiBoard?<div className="ski-panel" aria-busy={busy}>
       {busy&&<div className="search-note">Checking routes and forecasts…</div>}
-      {!busy&&<SkiBoard points={drivePoints} onPoints={setDrivePoints} mode={skiMode} setMode={setSkiMode} key={origin.label} rows={matches} origin={origin} focus={focus} future={future} renderDetails={details}/>}
+      {!busy&&<SkiBoard hasForecastDates={hasForecastDates} points={drivePoints} onPoints={setDrivePoints} mode={skiMode} setMode={setSkiMode} key={origin.label} rows={matches} origin={origin} focus={focus} future={future} renderDetails={details}/>}
     </div>:noSports?<div className="empty no-sports" role="status">
       Select one or more sports to see nearby places and forecasts.
     </div>:<>
     <div className="summary">
       <div aria-live="polite">{busy?'Finding places…':<><strong>{countText}</strong><span className={closedCount?'near-origin':''}> near {origin.label}</span></>}</div>
-      {!inside&&visible.some(p=>p.snow)&&<div className="snow-key"><Snowflake size={14}/>
-        {dates.some(d=>d<=isoDay())?(dates.some(d=>d>isoDay())?'Today · last 48h / Future · by 9 am':'Snow in the last 48 hours'):'New snow by 9 am local'}</div>}
+      {!inside&&hasForecastDates&&visible.some(p=>p.snow)&&<div className="snow-key"><Snowflake size={14}/>
+        {weatherDates.some(d=>d<=isoDay())?(weatherDates.some(d=>d>isoDay())?'Today · last 48h / Future · by 9 am':'Snow in the last 48 hours'):'New snow by 9 am local'}</div>}
       <div className="sorts">
         <label className="sort"><span className="sr-only">Sort results</span><select value={sorting} onChange={e=>changeSort(e.target.value)}>
           {sortOptions.map(([k,label])=><option key={k} value={k}>{label}</option>)}
@@ -696,16 +721,16 @@ function App(){
     {includeShows&&<div className="calendar-note">
       <span role="status">{listings?<><JamBaseCredit/>
         {listings.stale?' · Update unavailable · Last checked ':' · Checked '}{stamp(listings.checked)}
-        {listings.partial?' · Limited listings on some dates':''}</>:checkingShows?'Checking concert listings…':
+        {listings.partial?' · Limited listings on some dates':''}{listings.stats?' · Checking artists…':''}</>:checkingShows?'Checking concert listings…':
         liveShows?'Ticketmaster and venue listings':'Selected Northeast shows · Checked '+checked}</span>
       <Link href={concertSearch}>Search Ticketmaster ↗</Link><Link href="https://open.spotify.com/concerts">Spotify Live Events ↗</Link></div>}
     {inside&&matches.some(p=>p.match==null)&&<p className="interest-hint">Choose <b>My interests</b> to match places and shows to your tastes.</p>}
     {active?<div className="split" aria-busy={busy}>
-      <div className={'list '+(inside?'indoor-list':dates.length>3?'many-days':'')} style={{'--day-count':dates.length}}>
+      <div className={'list '+(inside?'indoor-list':weatherDates.length>3?'many-days':hasForecastDates?'':'no-forecast-days')} style={{'--day-count':inside?dates.length:weatherDates.length}}>
         <div className="columns">
           <span>{inside?'Event or place':'Destination'}</span>
           {sortButton(['drive','Drive'])}
-          {inside?sortButton(['match','Match']):<div className="day-strip">{dates.map((d,i)=>sortButton([String(i),shortDate(d)]))}</div>}
+          {inside?sortButton(['match','Match']):hasForecastDates&&<div className="day-strip">{weatherDates.map((d,i)=>sortButton([String(i),shortDate(d)]))}</div>}
         </div>
         {visible.slice(0,availableCount).map(renderRow)}
         {showAll&&<button className="all-results" onClick={()=>changeSort('best')}>Show all {matches.length-closedCount-lowCount} places <ArrowRight size={15}/></button>}
@@ -714,7 +739,7 @@ function App(){
         {closedCount>0&&<h3 className="closed-divider">{inside?'Closed on selected dates':'Closed now'} · {closedCount}</h3>}
         {visible.slice(availableCount+lowCount).map((p,i)=>renderRow(p,i+availableCount+lowCount))}
         <div className="legend">
-          <p>{inside?'Interests determine matches · Distance breaks ties':'Daytime temperatures in °F · One-way drives'}</p>
+          <p>{inside?(includeShows?'Concerts use distance, popularity and interests':'Interests determine matches · Distance breaks ties'):hasForecastDates?'Daytime temperatures in °F · One-way drives':'One-way drives'}</p>
           {matches.some(p=>p.camp)&&<p className="camp-key"><Backpack size={13}/> Backcountry tent sites · Check access and permits</p>}
           {backpacking&&matches.some(p=>p.kind==='pack')&&<p>Camping rules are unverified for hikes without a backpack.</p>}
           {matches.some(p=>p.trails)&&<p>≈ Approximate trail miles · + Minimum reported mileage</p>}
