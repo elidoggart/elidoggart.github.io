@@ -13,16 +13,16 @@
     "draft": "node scripts/import-draft.mjs"
   },
   "devDependencies": {
-    "@playwright/test": "1.64.0",
-    "decap-cms-backend-github": "3.8.3",
+    "@playwright/test": "1.65.2",
+    "decap-cms-backend-github": "3.11.0",
     "esbuild": "0.28.2",
     "leaflet": "1.9.4",
-    "lucide-react": "1.31.0",
+    "lucide-react": "1.89.0",
     "pdf-lib": "1.17.1",
     "pdfjs-dist": "6.5.438",
-    "react": "19.2.6",
-    "react-dom": "19.2.6",
-    "sharp": "0.35.5"
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "sharp": "0.35.6"
   },
   "overrides": {
     "uuid": "11.1.1"
