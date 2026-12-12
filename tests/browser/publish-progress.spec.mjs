@@ -11,24 +11,73 @@ async function setup(page,{failure=false,remoteName=null,noDraft=false,signInFir
  await page.goto('/editor/');if(signInFirst){await page.locator('#more').click();await page.getByRole('button',{name:'Sign in with GitHub',exact:true}).click();await expect(page.locator('#mode-label')).toHaveText('GitHub connected');}
 }
 test('publish gives immediate stages, polls automatically and confirms live without duplicate merge',async({page})=>{
+ await page.clock.install();
  await setup(page);await page.getByRole('button',{name:'Publish',exact:true}).click();
  const progress=page.getByRole('region',{name:'Publication progress'});
  await expect(progress).toContainText('Checking your draft');await expect(page.getByRole('dialog')).toBeVisible();
  await expect(progress).toContainText('Ready to publish');
  await page.getByRole('button',{name:'Publish now',exact:true}).click();await expect(progress).toContainText('Publishing your draft');
  await expect(progress).toContainText('Updating your website');await expect(page.getByRole('dialog')).not.toBeVisible();await page.screenshot({path:'.local/publish-progress-desktop.png'});
- await page.getByRole('button',{name:'Publish',exact:true}).click();expect(await page.evaluate(()=>window.mergeCalls)).toBe(1);
+ await expect(progress.getByRole('timer')).toContainText('Next check in 1:');
+ await page.clock.fastForward(60000);
+ expect(await page.evaluate(()=>window.deploymentCalls||0)).toBe(0);
+ await expect(progress.getByRole('timer')).toContainText('Next check in 0:');
  await page.evaluate(()=>window.deploymentState='success');
+ await page.clock.fastForward(30000);
  await expect(progress).toContainText('Your changes are live',{timeout:15000});await expect(progress.getByRole('link',{name:'Open live website'})).toBeVisible();
+ expect(await page.evaluate(()=>[window.mergeCalls,window.deploymentCalls])).toEqual([1,1]);
  expect(await page.evaluate(()=>sessionStorage.getItem('portfolio-pending-publication'))).toBeNull();
 });
 test('pending publication survives reload and reports failure with a retry',async({page})=>{
+ await page.clock.install();
  await setup(page);await page.getByRole('button',{name:'Publish',exact:true}).click();await page.getByRole('button',{name:'Publish now',exact:true}).click();
  const progress=page.getByRole('region',{name:'Publication progress'});await expect(progress).toContainText('Updating your website');
  await page.reload();await expect(progress).toContainText('Updating your website');
- await page.evaluate(()=>window.deploymentState='failure');await expect(progress).toContainText('Website update needs attention',{timeout:15000});
+ expect(await page.evaluate(()=>window.deploymentCalls||0)).toBe(0);
+ await page.evaluate(()=>window.deploymentState='failure');await page.clock.fastForward(91000);await expect(progress).toContainText('Website update needs attention',{timeout:15000});
  await expect(progress.getByRole('link',{name:'View deployment in GitHub'})).toBeVisible();
  await page.evaluate(()=>window.deploymentState='success');await progress.getByRole('button',{name:'Check again'}).click();await expect(progress).toContainText('Your changes are live');
+});
+test('Check now replaces the scheduled check, with no per-second requests or repeated fallback',async({page})=>{
+ await page.setViewportSize({width:375,height:812});
+ await page.clock.install();
+ await page.goto('/editor/');
+ await page.evaluate(async()=>{
+  const {createPublishProgress}=await import('/editor/publish-progress.mjs');
+  document.querySelector('.publish-progress').remove();
+  window.checks=[];
+  window.tracker=createPublishProgress({anchor:document.querySelector('.notice'),checkDeployment:async(sha,{checkGitHub})=>{
+   window.checks.push(checkGitHub);
+   return {state:'pending',retryAt:checkGitHub?Date.now()+3600000:undefined};
+  }});
+  window.tracker.review();
+  window.tracker.waitForCheck(300000,'validation').then(()=>window.reads=(window.reads||0)+1);
+ });
+ const panel=page.getByRole('region',{name:'Publication progress'});
+ const timer=panel.getByRole('timer'),now=panel.getByRole('button',{name:'Check now'});
+ await expect(timer).toHaveText(/Next check in (5:00|4:5\d)/);
+ await page.clock.fastForward(65000);
+ await expect(timer).toHaveText(/Next check in 3:5\d/);
+ expect(await page.evaluate(()=>window.reads)).toBeUndefined();
+ await now.click();
+ await expect(now).toBeHidden();
+ expect(await page.evaluate(()=>window.reads)).toBe(1);
+ await page.evaluate(()=>window.tracker.start('a'.repeat(40),{justMerged:true}));
+ await expect(now).toBeVisible();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ await page.screenshot({path:'.local/countdown-phone.png'});
+ await page.clock.fastForward(45000);
+ await now.click();
+ await page.clock.fastForward(48000);
+ expect(await page.evaluate(()=>window.checks)).toEqual([false]);
+ await page.clock.fastForward(14000);
+ expect(await page.evaluate(()=>window.checks)).toEqual([false,false]);
+ await page.clock.fastForward(61000);
+ await now.click();
+ await page.clock.fastForward(190000);
+ expect(await page.evaluate(()=>window.checks)).toEqual([false,false,true,false,false]);
+ expect(await page.evaluate(()=>window.reads)).toBe(1);
+ await page.evaluate(()=>window.tracker.destroy());
 });
 test('merge rejection stays visible and allows another review',async({page})=>{
  await setup(page,{failure:true});await page.getByRole('button',{name:'Publish',exact:true}).click();await page.getByRole('button',{name:'Publish now',exact:true}).click();
@@ -57,7 +106,7 @@ test('Publish cancellation preserves local edits without overwriting the GitHub 
 });
 test('Publish handles no changes and a second publication in the same session',async({page})=>{
  await setup(page,{noDraft:true,signInFirst:false});await page.getByRole('button',{name:'Publish',exact:true}).click();await expect(page.getByRole('region',{name:'Publication progress'})).toContainText('Updating your website');await page.evaluate(()=>window.deploymentState='success');await page.getByRole('button',{name:'Publish',exact:true}).click();await expect(page.getByRole('region',{name:'Publication progress'})).toContainText('Your changes are live');expect(await page.evaluate(()=>window.savedRemote)).toBeUndefined();
- for(const name of ['First publication','Second publication']){await page.getByRole('button',{name:'Site & contact',exact:true}).click();await page.getByRole('textbox',{name:'Name',exact:true}).fill(name);await page.locator('.close-fields').click();await page.getByRole('button',{name:'Publish',exact:true}).click();await expect(page.getByRole('dialog')).toContainText('Ready to update');await page.evaluate(()=>window.deploymentState='success');await page.getByRole('button',{name:'Publish now',exact:true}).click();await expect(page.getByRole('region',{name:'Publication progress'})).toContainText('Your changes are live');}
+ for(const name of ['First publication','Second publication']){await page.getByRole('button',{name:'Site & contact',exact:true}).click();await page.getByRole('textbox',{name:'Name',exact:true}).fill(name);await page.locator('.close-fields').click();await page.getByRole('button',{name:'Publish',exact:true}).click();await expect(page.getByRole('dialog')).toContainText('Ready to update');await page.evaluate(()=>window.deploymentState='success');await page.getByRole('button',{name:'Publish now',exact:true}).click();await page.getByRole('button',{name:'Check now',exact:true}).click();await expect(page.getByRole('region',{name:'Publication progress'})).toContainText('Your changes are live');}
  expect(await page.evaluate(()=>window.mergeCalls)).toBe(2);
 });
 test('Publish sign-in cancellation keeps unsaved edits and permits retry',async({page})=>{

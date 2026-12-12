@@ -27,7 +27,7 @@ let publishing,remote,remoteState,remoteAdopted=false,reviewed,lastMerge,prepari
 let previewRendering=false,previewViewState;
 let recovery,recoveryReady=false,recoveryRaw='',saving=false,operation='',operationControls=[];
 const visual=document.body.classList.contains('visual-editor'),functional=document.body.classList.contains('forms-editor'),friendly=visual||functional;let canvas,forms,fieldSelection=null,templateIDs=new Set();
-const publication=createPublishProgress({anchor:$('.notice'),checkDeployment:sha=>createRemote(publishing,{apiFactory:()=>{}}).deployment(sha)});
+const publication=createPublishProgress({anchor:$('.notice'),checkDeployment:(sha,options)=>createRemote(publishing,{apiFactory:()=>{}}).deployment(sha,options)});
 const stats=createStats({getConfig:()=>publishing,getNames:()=>new Map((baseline?.sections.find(s=>s.id==='work')?.entries||[]).flatMap(e=>e.roles.map(r=>[r.id,[e.title,r.label||r.role].filter(Boolean).join(' — ')]))),onSignIn:connectGitHub});
 const popout=createPopoutPreview({getData:()=>data,getURLs:()=>urls,select:path=>{if(!operation){settleHistory();revealError({path});window.focus();}},status:(...args)=>status(...args)});
 $('#popout-preview')?.addEventListener('click',()=>{popout.open();updatePreview();});
@@ -452,8 +452,9 @@ async function reviewPublish(){
   }
   await adoptRemote(state,load);if(load&&!await save({localOnly:true}))throw Error($('#status').textContent);
   if(!state.draft&&JSON.stringify(data)===JSON.stringify(state.published)){status('These edits are already saved on GitHub. Checking whether the website has finished updating.');await publication.start(state.publishedHead);return;}
-  if(!state.draft||JSON.stringify(data)!==JSON.stringify(state.draft.data)){publication.note('Saving your changes…','Saving a copy on GitHub before checking it. The live website has not changed yet.');const draft=await remote.saveDraft(data,images);showDraft(draft);knownRemote={published:state.publishedHead,draft:draft.head};await save({localOnly:true});}
-  publication.review();reviewed=await remote.review(data,{wait:true});publication.ready();
+  const fresh=!state.draft||JSON.stringify(data)!==JSON.stringify(state.draft.data);
+  if(fresh){publication.note('Saving your changes…','Saving a copy on GitHub before checking it. The live website has not changed yet.');const draft=await remote.saveDraft(data,images);showDraft(draft);knownRemote={published:state.publishedHead,draft:draft.head};await save({localOnly:true});}
+  publication.review();reviewed=await remote.review(data,{wait:true,fresh,waitForCheck:publication.waitForCheck});publication.ready();
   $('#publish-dialog h2').textContent='Ready to update your website';$('#publish-message').replaceChildren(element('p',{text:'Your changes are saved and checks have passed. Confirm below to update the live website. Final checks and deployment can take several minutes; the progress tracker will tell you when it is live.'}));$('#confirm-publish').textContent='Publish now';$('#confirm-publish').hidden=false;$('#publish-dialog').showModal();
  }catch(e){if(e.pending)publication.note('Checks are still running',e.message);else publication.error(e.message);status(e.message,!e.pending);}finally{preparingPublication=false;unlockEditing();}
 }
@@ -461,5 +462,4 @@ $('#confirm-publish').onclick=async()=>{if(operation||saving)return;lockEditing(
  knownRemote={published:lastMerge.sha,draft:null};
  // A storage problem cannot turn a confirmed publication into a failed one.
  try{await rememberRemoteVersion();}catch{}
- status('Draft published. Follow the website update in the progress tracker above.');$('#deployment').hidden=false;await publication.start(lastMerge.sha);}catch(e){publication.error(e.message);status(e.message,true);}finally{button.disabled=false;unlockEditing();}};
-$('#deployment').onclick=()=>publication.refresh();
+ status('Draft published. Follow the website update in the progress tracker above.');await publication.start(lastMerge.sha,{justMerged:true});}catch(e){publication.error(e.message);status(e.message,true);}finally{button.disabled=false;unlockEditing();}};

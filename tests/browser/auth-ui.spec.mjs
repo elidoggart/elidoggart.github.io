@@ -33,7 +33,11 @@ test('one editor signs in, saves a public draft, explicitly publishes, checks de
  });
  await page.goto(editorPath);
  await page.getByRole('button',{name:'Site & contact',exact:true}).click();await page.getByRole('textbox',{name:'Name',exact:true}).fill('Remote UI draft');await page.locator('.close-fields').click();expect(original.site.name).toBe('Eli Doggart');expect(mergeCalls).toBe(0);
- await page.getByRole('button',{name:'Publish',exact:true}).click();await expect(page.getByRole('dialog')).toContainText('Your changes are saved and checks have passed');expect(content.site.name).toBe('Remote UI draft');expect(mergeCalls).toBe(0);
+ await page.getByRole('button',{name:'Publish',exact:true}).click();
+ const progress=page.getByRole('region',{name:'Publication progress'});
+ await expect(progress.getByRole('timer')).toHaveText(/Next check in 1:[23]\d/);
+ await progress.getByRole('button',{name:'Check now'}).click();
+ await expect(page.getByRole('dialog')).toContainText('Your changes are saved and checks have passed');expect(content.site.name).toBe('Remote UI draft');expect(mergeCalls).toBe(0);
  await page.getByRole('button',{name:'Publish now',exact:true}).click();await expect(page.getByRole('region',{name:'Publication progress'})).toContainText('Updating your website');expect(mergeCalls).toBe(1);
  await page.getByRole('button',{name:'Sign out',exact:true}).click();await expect(page.locator('#mode-label')).toHaveText('Local draft mode');await page.getByRole('button',{name:'Publish',exact:true}).click();await expect(page.getByRole('dialog')).not.toBeVisible();await expect(page.getByRole('region',{name:'Publication progress'})).toContainText('Updating your website');expect(mergeCalls).toBe(1);
  expect(writes.some(w=>w.path.endsWith('/main')||w.body?.force===true)).toBe(false);expect(await page.evaluate(()=>Object.values(localStorage).some(v=>v.includes('inert-ui-test-token')))).toBe(false);

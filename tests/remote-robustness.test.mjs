@@ -62,13 +62,87 @@ test('review paginates drafts with at least 100 changed files',async t=>{
  const {remote,calls}=await session(t,{draft:true,handle:(u,o,p)=>p==='/pulls/7/files'?json(u.searchParams.get('page')==='2'?[{filename:'content/portfolio.json',status:'modified'}]:files):undefined});
  assert.equal((await remote.review(original)).head,head);assert.ok(calls.some(c=>c.url.searchParams.get('page')==='2'));
 });
+test('existing drafts check immediately and then every two minutes for up to twelve minutes',async t=>{
+ const pauses=[];let time=Date.now();
+ const {remote,calls}=await session(t,{draft:true,now:()=>time,pause:async ms=>{time+=ms;pauses.push(ms);},handle:(u,o,p)=>{
+  if(p.endsWith('/check-runs'))return json({check_runs:[]});
+ }});
+ await assert.rejects(remote.review(original,{wait:true}),err=>err.pending===true);
+ assert.deepEqual(pauses,Array(6).fill(120000));
+ assert.equal(calls.filter(c=>c.url.pathname.endsWith('/check-runs')).length,7);
+ assert.ok(calls.every(c=>c.method==='GET'));
+});
+test('fresh changes wait before reading checks, with shorter waits for prose and an immediate final recheck',async t=>{
+ for(const [quick,delay] of [[true,90000],[false,300000]]){
+  const edited=structuredClone(original);
+  if(quick)edited.site.name+=' update';else edited.sections.reverse();
+  const events=[];
+  let count=0;
+  const {remote}=await session(t,{draft:true,handle:(u,o,p)=>{
+   if(p==='/contents/content/portfolio.json'&&u.searchParams.get('ref')===head)
+    return json(encoded(Buffer.from(JSON.stringify({portfolio:edited}))));
+   if(p.endsWith('/check-runs')){
+    events.push('read');
+    if(!count++)return json({check_runs:[]});
+   }
+  }});
+  const waitForCheck=async ms=>events.push(ms);
+  await remote.review(edited,{wait:true,fresh:true,waitForCheck});
+  assert.deepEqual(events,[delay,'read',120000,'read']);
+  await remote.review(edited,{waitForCheck});
+  assert.equal(events.at(-1),'read');assert.equal(events.length,5);
+ }
+});
+test('a fresh exact live revision confirms publication without any GitHub status requests',async t=>{
+ let revision=main;
+ const {remote,calls}=await session(t,{handle:(u,o)=>{
+  if(u.pathname==='/build.json'){
+   assert.equal(u.origin,cfg.editorOrigin);
+   assert.equal(o.credentials,'omit');
+   assert.equal(o.cache,'no-store');
+   assert.ok(!o.headers?.Authorization);
+   return json({revision});
+  }
+ }});
+ calls.length=0;
+ assert.equal((await remote.deployment(head,{checkGitHub:false})).state,'pending');
+ revision=head;
+ assert.equal((await remote.deployment(head)).state,'success');
+ assert.deepEqual(calls.map(c=>c.url.pathname),['/build.json','/build.json']);
+});
+test('rate-limited GitHub fallback leaves the live check usable and records when to retry',async t=>{
+ const reset=Math.ceil(Date.now()/1000)+1800;
+ let revision=main,lookups=0;
+ const {remote}=await session(t,{handle:(u,o,p)=>{
+  if(u.pathname==='/build.json')return json({revision});
+  if(p==='/deployments'){
+   lookups++;
+   return new Response('',{status:429,headers:{'x-ratelimit-reset':String(reset)}});
+  }
+ }});
+ assert.deepEqual(await remote.deployment(head),{state:'pending',retryAt:reset*1000});
+ revision=head;
+ assert.equal((await remote.deployment(head,{checkGitHub:false})).state,'success');
+ assert.equal(lookups,1);
+});
+test('GitHub cannot override a different live revision but can report a failed build',async t=>{
+ let state='success';
+ const {remote}=await session(t,{handle:(u,o,p)=>{
+  if(u.pathname==='/build.json')return json({revision:main});
+  if(p==='/deployments')return json([{sha:head,environment:'github-pages',id:7}]);
+  if(p==='/deployments/7/statuses')return json([{state}]);
+ }});
+ assert.equal((await remote.deployment(head)).state,'pending');
+ state='failure';
+ assert.equal((await remote.deployment(head)).state,'failure');
+});
 test('review waits for an unstable PR to become clean after validation succeeds',async t=>{
  let readinessReads=0;const pauses=[];
  const {remote,calls}=await session(t,{draft:true,pause:async ms=>pauses.push(ms),handle:(u,o,p)=>{
   if(p==='/pulls/7')return json({...pr,mergeable_state:++readinessReads<3?'unstable':'clean'});
  }});
  assert.equal((await remote.review(original,{wait:true})).head,head);
- assert.equal(readinessReads,3);assert.deepEqual(pauses,[2000,2000]);assert.ok(calls.every(c=>c.method==='GET'));
+ assert.equal(readinessReads,3);assert.deepEqual(pauses,[15000,15000]);assert.ok(calls.every(c=>c.method==='GET'));
 });
 test('persistently unstable readiness exhausts the existing retry budget without accepting publication',async t=>{
  let readinessReads=0;const pauses=[];
@@ -76,7 +150,7 @@ test('persistently unstable readiness exhausts the existing retry budget without
   if(p==='/pulls/7'){readinessReads++;return json({...pr,mergeable_state:'unstable'});}
  }});
  await assert.rejects(remote.review(original,{wait:true}),/not ready to merge this draft \(unstable\)/);
- assert.equal(readinessReads,16);assert.deepEqual(pauses,Array(15).fill(2000));assert.ok(calls.every(c=>c.method==='GET'));
+ assert.equal(readinessReads,3);assert.deepEqual(pauses,[15000,15000]);assert.ok(calls.every(c=>c.method==='GET'));
 });
 test('conflicting and blocked PRs are rejected without readiness retries',async t=>{
  for(const [state,mergeable] of [['dirty',false],['blocked',true],['unstable',false]]){
