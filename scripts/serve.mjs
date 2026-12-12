@@ -6,7 +6,7 @@ import path from 'node:path';
 const browserTest=process.argv.includes('--browser-test');
 const root=await fs.realpath(browserTest?'.local/browser-dist':'dist');const port=browserTest?4175:Number(process.env.PORT||4173);
 const types={'.wasm':'application/wasm','.vcf':'text/vcard','.mp4':'video/mp4','.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/javascript','.mjs':'text/javascript','.json':'application/json','.webp':'image/webp','.jpg':'image/jpeg','.png':'image/png','.svg':'image/svg+xml','.ico':'image/x-icon','.woff2':'font/woff2','.pdf':'application/pdf','.csv':'text/csv'};
-let readOpenResorts;
+let readOpenResorts,readConcerts;
 const server=http.createServer(async(req,res)=>{
  try{
   if(!['GET','HEAD'].includes(req.method)){res.writeHead(405);return res.end();}
@@ -23,6 +23,18 @@ const server=http.createServer(async(req,res)=>{
    const status=await readOpenResorts();
    res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});
    return res.end(req.method==='HEAD'?undefined:JSON.stringify(status));
+  }
+  if(pathname==='/tools/weekend/concerts.json'){
+   if(req.headers['sec-fetch-site']!=='same-origin'){res.writeHead(403);return res.end();}
+   const key=!browserTest&&(process.env.JAMBASE_API_KEY||process.env.JBD_API_KEY);
+   let data={days:[]};
+   if(key&&req.method==='GET'){
+    const {localConcerts}=await import('../concerts/local.mjs');
+    readConcerts??=localConcerts(key);
+    data=await (await readConcerts)(new URL(req.url,'http://localhost').searchParams);
+   }
+   res.writeHead(data?200:400,{'Content-Type':'application/json','Cache-Control':'no-store'});
+   return res.end(req.method==='HEAD'?undefined:JSON.stringify(data));
   }
   if(!browserTest&&process.env.TICKETMASTER_API_KEY&&pathname==='/tools/weekend/events.json'){
    if(req.headers['sec-fetch-site']!=='same-origin'){res.writeHead(403);return res.end();}

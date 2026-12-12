@@ -54,7 +54,12 @@ await fs.writeFile(path.join(output,'content/schema.json'),JSON.stringify(schema
 // Build the narrow, pinned Decap backend from source; no prebuilt CMS bundle/CDN.
 const {build}=await import('esbuild');
 await build({entryPoints:[path.join(root,'tools/credit-cards/main.jsx')],outfile:path.join(output,'tools/credit-cards/bundle.js'),bundle:true,format:'esm',platform:'browser',minify:true,legalComments:'eof',define:{'process.env.NODE_ENV':'\"production\"'}});
-await build({entryPoints:[path.join(root,'tools/weekend/main.jsx')],outfile:path.join(output,'tools/weekend/bundle.js'),bundle:true,format:'esm',platform:'browser',minify:true,legalComments:'eof',loader:{'.png':'dataurl'}});
+const concertEndpoint=process.env.WEEKEND_CONCERT_ENDPOINT||'';
+if(concertEndpoint){
+ const url=new URL(concertEndpoint);
+ if(url.protocol!=='https:'||url.pathname!=='/events'||url.search||url.hash||url.username||url.password)throw Error('Use a public HTTPS concert endpoint ending in /events.');
+}
+await build({define:{__CONCERT_ENDPOINT__:JSON.stringify(concertEndpoint)},entryPoints:[path.join(root,'tools/weekend/main.jsx')],outfile:path.join(output,'tools/weekend/bundle.js'),bundle:true,format:'esm',platform:'browser',minify:true,legalComments:'eof',loader:{'.png':'dataurl'}});
 await fs.copyFile(path.join(root,'node_modules/leaflet/LICENSE'),path.join(output,'tools/weekend/leaflet-license.txt'));
 const bundled=await build({entryPoints:[path.join(root,'build/decap-api.mjs')],outfile:path.join(output,'editor/vendor/decap-api.mjs'),bundle:true,format:'esm',platform:'browser',minify:true,metafile:true,legalComments:'eof',define:{'process.env.NODE_ENV':'"production"'}});
 await build({entryPoints:[path.join(root,'lib/pdf.mjs')],outfile:path.join(output,'lib/pdf.mjs'),bundle:true,format:'esm',platform:'browser',minify:true,legalComments:'eof'});
