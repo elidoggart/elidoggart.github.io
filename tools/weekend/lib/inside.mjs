@@ -1,3 +1,4 @@
+import {venueSize} from './venue-sizes.mjs';
 import {indoorVenues} from './indoor-venues.mjs';
 const genres={
  'The 8-Bit Big Band':'Jazz', 'Formidable! Aznavour':'Pop', 'Playing Dead':'Jam',
@@ -22,6 +23,14 @@ export function readInterests(saved){
   return taste;
 }
 const normalize=text=>text.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+export function concertScore(p,favorite,genreMatch){
+  // A smooth decline keeps the score independent of the user's radius.
+  const miles=p.mi,venue=p.listeners>0?null:venueSize(p);
+  const distancePoints=Number.isFinite(miles)&&miles>=0?50*50/(miles+50):25;
+  const popularityPoints=p.listeners>0?Math.min(50,10*Math.log10(p.listeners)):venue?50*venue.size/(venue.size+600):25;
+  const bonus=favorite?25:genreMatch?10:0;
+  return {venue,distancePoints,popularityPoints,bonus,score:Math.min(100,Math.round(distancePoints+popularityPoints+bonus))};
+}
 export function matchActivity(p,taste){
   const music=p.kind==='music';
   const styles=music?[p.genre||genres[p.name]].filter(Boolean):p.styles||(p.kind==='gym'?climbingStyles:[]);
@@ -30,11 +39,12 @@ export function matchActivity(p,taste){
   const title=' '+normalize([p.name,...(p.artists||[])].join(' '))+' ';
   const artist=artists.some(term=>title.includes(' '+term+' '));
   const style=styles.find(x=>chosen.some(g=>normalize(g)===normalize(x)));
-  const configured=artists.length>0||chosen.length>0;
-  // Only explicit preferences are used. With no taste inputs the score
-  // stays blank and the list is sorted by distance.
-  const interest=artist?95:style?(music?80:95):0;
-  return {...p,styles,match:configured?interest:null,matched:artist?'Favorite artist':style||'No preference match',interest};
+  if(music){
+    const rating=concertScore(p,artist,style);
+    return {...p,styles,rating,match:rating.score,interest:rating.bonus,matched:artist?'Favorite artist':style||''};
+  }
+  const interest=style?95:0;
+  return {...p,styles,match:chosen.length?interest:null,matched:style||'No preference match',interest};
 }
 export function rankInside(rows,by){
   return [...rows].sort((a,b)=>Number(!!a.closed)-Number(!!b.closed)||Number(!!a.soldOut)-Number(!!b.soldOut)||

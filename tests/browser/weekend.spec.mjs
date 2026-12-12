@@ -321,12 +321,14 @@ test('only the concert views load regional shows and match tastes in the browser
   await page.evaluate(()=>localStorage.setItem('eli-planner-interests',JSON.stringify({artists:'The Astronomers'})));
   const requests=[];
   await page.route('**/tools/weekend/concerts.json*',route=>{
-    requests.push(new URL(route.request().url()));
+    const url=new URL(route.request().url());
+    if(url.searchParams.has('listeners'))return route.fulfill({json:{listeners:{'jb-1':1000},next:null}});
+    requests.push(url);
     const show={kind:'music',jambase:true,date:'2026-12-12',time:'8 pm',lat:41.31,lon:-72.92,
       id:'jb-1',name:'Winter show',artists:['The Astronomers'],hasTicket:true,url:'https://tickets.example/c/abc?ref=jb&url=a%2Fb',
       town:'New Haven, CT',venue:'Example theater',genre:'Rock'};
     const sunday={date:'2026-12-13',events:[],checked:Date.now(),stale:false};
-    return route.fulfill({json:{days:[{...sunday,date:show.date,stale:true,events:[show,
+    return route.fulfill({json:{artistStats:true,days:[{...sunday,date:show.date,stale:true,events:[show,
       {...show,id:'jb-2',name:'Distant show',lat:34,lon:-118}]},sunday]}});
   });
   const click=name=>page.getByRole('button',{name,exact:true}).click();
@@ -339,7 +341,10 @@ test('only the concert views load regional shows and match tastes in the browser
   await expect(page.locator('.calendar-note')).toContainText('Update unavailable');
   await expect(page.locator('.result')).toHaveCount(1);
   await expect(page.locator('.result')).toContainText('Winter show');
-  await expect(page.locator('.result .match')).toHaveText('95%');
+  await expect(page.locator('.result .match')).toHaveText(/^[78]\d%$/);
+  await expect(page.locator('.match-detail')).toContainText('Popularity 30/50');
+  await expect(page.locator('.match-detail')).toContainText('1,000 unique ListenBrainz listeners');
+  await expect(page.locator('.match-detail')).toContainText('Favorite artist +25');
   const checkLink=async (link,href)=>{
     await expect(link).toBeVisible();
     await expect(link).toHaveAttribute('href',href);
@@ -363,4 +368,61 @@ test('only the concert views load regional shows and match tastes in the browser
   expect(Object.fromEntries(requests[0].searchParams)).toEqual({
     lat:'41.5',lon:'-72.5',limit:'200',dates:'2026-12-12,2026-12-13'
   });
+});
+
+test('three calendar months support mixed selections, future concerts and weather-free trips',async({page})=>{
+  await page.clock.setFixedTime(new Date('2026-12-11T17:00:00Z'));
+  await page.setViewportSize({width:375,height:812});
+  const click=name=>page.getByRole('button',{name,exact:true}).click();
+  const picker=page.getByRole('dialog',{name:'Choose up to five days'});
+  const find=page.getByRole('button',{name:'Find places'});
+  const searches=[],forecasts=[];
+  await page.route('**/tools/weekend/concerts.json*',route=>{
+    const dates=new URL(route.request().url()).searchParams.get('dates').split(',');
+    searches.push(dates);
+    return route.fulfill({json:{days:dates.map(date=>({date,checked:Date.now(),stale:false,events:[
+      {id:'jb-'+date,kind:'music',date,time:'8 pm',jambase:true,lat:41.7,lon:-72.6,name:'March music',venue:'Webster Underground',
+        town:'Hartford, CT',artists:['Band'],url:'https://www.jambase.com/show/example'}
+    ]}))}});
+  });
+  await page.route('https://api.open-meteo.com/**',route=>{
+    forecasts.push(new URL(route.request().url()).searchParams.get('end_date'));
+    return route.abort();
+  });
+  await page.reload();
+  await expect(find).toBeEnabled();
+  await page.locator('#dates').click();
+  await expect(picker.getByText('December 2026')).toBeVisible();
+  await expect(picker.getByRole('button',{name:'Previous month'})).toBeDisabled();
+  await click('Clear');
+  await click('Saturday, December 26');
+  for(let i=0;i<3;i++)await click('Next month');
+  await expect(picker.getByText('March 2027')).toBeVisible();
+  await expect(picker.getByRole('button',{name:'Next month'})).toBeDisabled();
+  await expect(picker.getByRole('button',{name:'Friday, March 12'})).toBeDisabled();
+  await click('Thursday, March 11');
+  await expect(picker).toContainText('2 of 5 days selected');
+  expect(await picker.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBeTruthy();
+  await click('Apply dates');
+  await expect(find).toBeEnabled();
+  await expect(page.locator('.future-dates')).toContainText('Only dates with forecasts');
+  expect(forecasts.every(d=>d<='2026-12-26')).toBeTruthy();
+  forecasts.length=0;
+  await page.locator('#dates').click();
+  await click('Remove Dec 26');
+  await click('Apply dates');
+  await expect(find).toBeEnabled();
+  await expect(page.locator('.sort select')).toHaveValue('drive');
+  await expect(page.locator('.future-dates')).toContainText('Showing places by driving distance');
+  await expect(page.locator('.weather-cell')).toHaveCount(0);
+  await click('Ski report');
+  await expect(page.locator('th.col-recent')).toHaveCount(0);
+  await click('Indoors');
+  await click('Concerts');
+  await expect(page.locator('.result')).toContainText('March music');
+  await expect(page.locator('.result .match')).toHaveText(/\d+%/);
+  await page.locator('.result .entry').click();
+  await expect(page.locator('.match-detail')).toContainText('Venue capacity · 350');
+  expect(searches).toEqual([['2027-03-11']]);
+  expect(forecasts).toEqual([]);
 });

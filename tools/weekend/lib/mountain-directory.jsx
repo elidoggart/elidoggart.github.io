@@ -2,7 +2,7 @@ import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {ArrowUpRight,X,Search,ChevronRight} from 'lucide-react';
 import {confirmedResort,regionalMountains,passLabel,closedLast,closureLabel} from './resorts.mjs';
 import {miles} from './geo.mjs';
-import {duration} from './planner.mjs';
+import {duration,forecastEnd} from './planner.mjs';
 import {conditions} from './services.mjs';
 
 const normalize=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[’']/g,'').toLowerCase();
@@ -24,7 +24,7 @@ function Preview({origin,dates,mountain:p,WeatherCell}){
       {p.statusUrl&&<a href={p.statusUrl} target="_blank" rel="noopener noreferrer">Snow report ↗</a>}
       {data&&<span>{data.estimate?'≈ ':''}{Math.round(data.mi)} mi drive · {duration(data.minutes)}</span>}
     </div>
-    {data?<><div className="day-strip" style={{'--day-count':dates.length}}>{dates.map((d,i)=>
+    {data?dates[0]>forecastEnd()?<p className="note">These dates are outside the forecast window.</p>:<><div className="day-strip" style={{'--day-count':dates.length}}>{dates.map((d,i)=>
       <WeatherCell key={d} day={data.days[i]} date={d} snow={data.snow.byDate[d]}/>)}</div>
       <p className="note">New snow by 9 am local. Today shows the last 48 hours.</p>
     </>:<p className="note" role="status">Looking up the drive and weather…</p>}

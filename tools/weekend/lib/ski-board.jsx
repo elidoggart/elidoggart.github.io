@@ -53,7 +53,7 @@ function Stat({p,metric}){
   const model=metric==='past'||metric==='next'?t[metric]==null:p.snow?.[metric]!==p.snow?.official;
   return <span title={model?'Open-Meteo estimate':'Published snow report'}>{model?'≈ ':''}{v}″</span>;
 }
-export function SkiBoard({rows,origin,focus,future,renderDetails,points,onPoints,mode,setMode}){
+export function SkiBoard({rows,origin,focus,future,hasForecastDates,renderDetails,points,onPoints,mode,setMode}){
   const headings=future?{...defaults,recent:'Snow by 9 am'}:defaults;
   const [sort,setSort]=useState(['time',false]);
   const [open,setOpen]=useState(''),[matrix,setMatrix]=useState(null);
@@ -73,7 +73,7 @@ export function SkiBoard({rows,origin,focus,future,renderDetails,points,onPoints
     const id=pointKey(c);
     return [id,loading?null:matrix?.result[id]?.[r.id]];
   }))}}));
-  const cols=drives?['mountain',...Object.keys(originsByKey)]:Object.keys(headings);
+  const cols=drives?['mountain',...Object.keys(originsByKey)]:Object.keys(headings).filter(c=>hasForecastDates||c!=='recent');
   const current=cols.includes(sort[0])?sort:[drives?home:'time',false];
   const closedCount=rows.filter(p=>p.closed).length;
   const sorted=list.sort((a,b)=>compare(a,b,current[0],current[1]));
@@ -105,7 +105,7 @@ export function SkiBoard({rows,origin,focus,future,renderDetails,points,onPoints
         </div>
       </td></tr>}</React.Fragment>)}</tbody></table>
     </div>
-    <p className="report-key">{drives?'Select a one-way travel time for directions. Extra points stay on this page. The drive limit applies to '+origin.label+'.':(future?'By 9 am on '+shortDate(focus)+' includes up to 48 hours of forecast snowfall at the mountain. ':'Last 48h shows recent snowfall. ')+'The 72-hour totals are relative to the latest report. Select a mountain for daily forecasts.'}</p>
+    <p className="report-key">{drives?'Select a one-way travel time for directions. Extra points stay on this page. The drive limit applies to '+origin.label+'.':!hasForecastDates?'Snow totals and operating status are from the latest report.':(future?'By 9 am on '+shortDate(focus)+' includes up to 48 hours of forecast snowfall at the mountain. ':'Last 48h shows recent snowfall. ')+'The 72-hour totals are relative to the latest report. Select a mountain for daily forecasts.'}</p>
     <p className="report-key">≈ Estimate · — No reading {drives?'':'· Modeled season totals start October 1. Confirm lift hours and pass restrictions with the resort.'}</p>
     </>:<p className="empty">No mountains with a recent status in range. Try another pass or a longer drive.</p>}
   </section>;

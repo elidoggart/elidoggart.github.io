@@ -1,6 +1,7 @@
 import React,{useEffect,useLayoutEffect,useRef,useState} from 'react';
-import {CalendarDays,ChevronDown,Check,X,SlidersHorizontal} from 'lucide-react';
-import {weekends,allowedDates,dateOptions,dateLabel,pretty} from './planner.mjs';
+import {CalendarDays,ChevronDown,ChevronLeft,ChevronRight,Check,X,SlidersHorizontal} from 'lucide-react';
+import {weekends,allowedDates,dateOptions,dateLabel,pretty,isoDay,forecastEnd,plus} from './planner.mjs';
+import {shiftMonths} from './date-window.mjs';
 import {MountainDirectory} from './mountain-directory.jsx';
 import {interestOptions,emptyTaste} from './inside.mjs';
 import {activities} from './places.mjs';
@@ -9,33 +10,49 @@ export const shortDate=day=>pretty(day,{weekday:'short'})+' '+Number(day.slice(-
 export function DatePicker({dates,busy,onChange}){
   const popup=useRef(null);
   const [chosen,setChosen]=useState(dates);
-  const options=dateOptions();
-  const upcoming=weekends().map(w=>allowedDates(w));
+  const today=isoDay();
+  const options=React.useMemo(()=>dateOptions(today),[today]);
+  const end=options.at(-1),first=today.slice(0,7)+'-01';
+  const [month,setMonth]=useState(first);
+  const next=shiftMonths(month,1);
+  const count=Number(plus(next,-1).slice(-2));
+  const upcoming=weekends(today).slice(0,2).map(w=>allowedDates(w,today));
+  function select(days){
+    setChosen(days);
+    setMonth((days[0]||today).slice(0,7)+'-01');
+  }
   function toggle(day){
-    setChosen(old=>old.includes(day)?old.filter(x=>x!==day):allowedDates([...old,day]));
+    setChosen(old=>old.includes(day)?old.filter(x=>x!==day):old.length<5?[...old,day].sort():old);
   }
   const close=()=>popup.current.close();
   return <div className="field when">
     <label htmlFor="dates">Dates</label>
     <button type="button" className="control date-value" id="dates" disabled={busy} aria-haspopup="dialog"
-      onClick={()=>{setChosen(dates);popup.current.showModal()}}>
+      onClick={()=>{select(allowedDates(dates,today));popup.current.showModal()}}>
       <CalendarDays size={17}/><span>{dateLabel(dates)}</span><ChevronDown size={15}/>
     </button>
     <dialog ref={popup} className="date-picker" aria-label="Choose up to five days">
       <div className="dialog-top"><h2>Choose up to five days</h2><button type="button" onClick={close} aria-label="Cancel date selection"><X size={18}/></button></div>
-      <div className="shortcuts">{upcoming.slice(0,2).map((w,i)=><button key={i} type="button" onClick={()=>setChosen(w)}>{i?'Next weekend':'This weekend'}</button>)}
+      <div className="shortcuts">{upcoming.map((w,i)=><button key={i} type="button" onClick={()=>select(w)}>{i?'Next weekend':'This weekend'}</button>)}
         <button type="button" onClick={()=>setChosen([])}>Clear</button></div>
+      <div className="month-nav">
+        <button type="button" aria-label="Previous month" disabled={month<=first} onClick={()=>setMonth(shiftMonths(month,-1))}><ChevronLeft size={18}/></button>
+        <strong aria-live="polite">{pretty(month,{month:'long',year:'numeric'})}</strong>
+        <button type="button" aria-label="Next month" disabled={next>end} onClick={()=>setMonth(next)}><ChevronRight size={18}/></button>
+      </div>
       <div className="calendar">
         {['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d=><span key={d}>{d}</span>)}
-        {options.map((d,i)=>{
-          const active=chosen.includes(d);
+        {Array.from({length:count},(_,i)=>{
+          const d=plus(month,i),active=chosen.includes(d);
           return <button key={d} type="button" aria-label={pretty(d,{weekday:'long',month:'long',day:'numeric'})}
             style={i?{}:{gridColumnStart:(new Date(d+'T12:00:00').getDay()+6)%7+1}}
-            disabled={!active&&chosen.length>=5} aria-pressed={active} onClick={()=>toggle(d)}>
-            <span>{pretty(d,{month:'short'})}</span>{Number(d.slice(-2))}
-          </button>;
+            disabled={d<today||d>end||(!active&&chosen.length>=5)} aria-pressed={active} onClick={()=>toggle(d)}
+            aria-current={d===today?'date':undefined}>{i+1}</button>;
         })}
       </div>
+      <div className="chosen-dates">{chosen.map(d=>
+        <button type="button" key={d} aria-label={'Remove '+pretty(d)} onClick={()=>toggle(d)}>{pretty(d)} <X size={12}/></button>)}</div>
+      <p className="calendar-range">Plan through {pretty(end)} · Weather through {pretty(forecastEnd(today))}</p>
       <div className="dialog-actions"><span aria-live="polite">{chosen.length} of 5 days selected</span>
         <button type="button" className="go" disabled={!chosen.length} onClick={()=>{close();onChange(chosen)}}>Apply dates</button></div>
     </dialog>
@@ -110,17 +127,17 @@ export function SportMenu({id,label,items,selected,onPick,summary='',multiple=fa
   </div>;
 }
 
-export function SnowControls({WeatherCell,report,origin,terrain,checkedAt,pass,onPick,dates,focus,onFocus,touring}){
+export function SnowControls({WeatherCell,report,origin,terrain,checkedAt,pass,onPick,dates,weatherDates,focus,onFocus,touring}){
   const label=d=>pretty(d,{weekday:'short',month:'short',day:'numeric'});
   return <div className="passes">
     {report&&<div className="segments" role="group" aria-label="Ski pass">{skiPasses.map(k=>
       <button type="button" aria-pressed={k===pass} key={k} onClick={()=>onPick(k)}>{k}</button>)}</div>}
-    <label className="ski-day">Ski day
-      {dates.length===1?<strong>{label(focus)}</strong>:<span>
+    {weatherDates.length>0&&<label className="ski-day">Ski day
+      {weatherDates.length===1?<strong>{label(focus)}</strong>:<span>
         <select aria-label="Ski day" value={focus} onChange={e=>onFocus(e.target.value)}>
-          {dates.map(d=><option key={d} value={d}>{label(d)}</option>)}
+          {weatherDates.map(d=><option key={d} value={d}>{label(d)}</option>)}
         </select><ChevronDown size={14}/></span>}
-    </label>
+    </label>}
     {report&&<MountainDirectory dates={dates} WeatherCell={WeatherCell} pass={pass} origin={origin} terrain={terrain}/>}
     {!touring&&<span>{Date.now()-Date.parse(checkedAt)>=36*3600000?'Resort report expired':'Resort status'} · Checked {stamp(checkedAt)}</span>}
   </div>;

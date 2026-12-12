@@ -27,7 +27,9 @@ export function show(event){
   const performers=event.performer||[];
   const genre=performers.flatMap(p=>p.genre||[]).map(label).find(Boolean);
   const region=address?.addressRegion;
+  const lead=performers.find(p=>p['x-isHeadliner']===true)||performers.find(p=>p['x-performanceRank']===1)||performers[0];
   return {id:'jb-'+event.identifier,kind:'music',jambase:true,hasTicket:!!ticket,venue:label(venue.name),lat,lon,
+    lead:label(lead?.name),
     name:label(event.name),town:[address?.addressLocality,region?.alternateName||region?.name].map(label).filter(Boolean).join(', '),
     artists:performers.map(p=>label(p.name)).filter(Boolean),genre:genre?title(genre):'',date,time,url};
 }

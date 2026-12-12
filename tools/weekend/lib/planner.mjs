@@ -1,4 +1,5 @@
 import {miles} from './geo.mjs';
+import {planningEnd} from './date-window.mjs';
 export {miles};
 import {confirmedResort,regionalMountains,closedLast} from './resorts.mjs';
 import {indoor} from './inside.mjs';
@@ -14,20 +15,24 @@ export function plus(iso,n) {
   d.setDate(d.getDate()+n);
   return isoDay(d);
 }
+export const forecastEnd=(today=isoDay())=>plus(today,15);
 export function weekends(today=isoDay()) {
   const saturday=plus(today, (6-new Date(today+'T12:00:00').getDay())%7);
   const first=new Date(today+'T12:00:00').getDay()===0 ? plus(today,-1) : saturday;
-  return [0,7,14].map(n=>[plus(first,n),plus(first,n+1)]).filter(([,end])=>end<=plus(today,15));
+  return [0,7,14].map(n=>[plus(first,n),plus(first,n+1)]);
 }
 export function pretty(date,options={month:'short',day:'numeric'}) {
   return new Date(date+'T12:00:00').toLocaleDateString('en-US',options);
 }
 export function dateOptions(today=isoDay()){
-  return Array.from({length:16},(_,i)=>plus(today,i));
+  const end=planningEnd(today);
+  const dates=[];
+  for(let d=today;d<=end;d=plus(d,1))dates.push(d);
+  return dates;
 }
 export function allowedDates(input,today=isoDay()){
-  const options=dateOptions(today);
-  return [...new Set(input)].filter(d=>options.includes(d)).sort().slice(0,5);
+  const options=new Set(dateOptions(today));
+  return [...new Set(input)].filter(d=>options.has(d)).sort().slice(0,5);
 }
 export function dateLabel(dates){
   if(dates.length===1)return pretty(dates[0],{weekday:'short',month:'short',day:'numeric'});

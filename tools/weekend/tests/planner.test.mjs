@@ -94,13 +94,17 @@ test('top picks keep activities distinct, prioritize available shows, and leave 
   assert.equal(c.days[0].score,90);
 });
 
-test('dates can skip days across the year, reject duplicates and stay within the 16 day forecast',()=>{
+test('choose up to five dates three calendar months ahead across years and leap days',()=>{
   const start='2026-12-28',days=dateOptions(start);
-  assert.equal(days.length,16);
-  assert.deepEqual(allowedDates([days[6],days[0],days[3],days[6],'2026-12-20','2027-02-01'],start),
+  assert.equal(days.length,91);
+  assert.equal(days.at(-1),'2027-03-28');
+  assert.equal(dateOptions('2027-11-30').at(-1),'2028-02-29');
+  assert.equal(dateOptions('2026-11-30').at(-1),'2027-02-28');
+  assert.equal(dateOptions('2027-01-31').at(-1),'2027-04-30');
+  assert.deepEqual(allowedDates([days[6],days[0],days[3],days[6],'2026-12-20','2027-03-29'],start),
     [start,'2026-12-31','2027-01-03']);
   assert.deepEqual(allowedDates(days,start),days.slice(0,5));
-  assert.deepEqual(allowedDates([days[15]],start),[days[15]]);
+  assert.deepEqual(allowedDates([days[90],days[15]],start),[days[15],days[90]]);
 });
 test('temperature swings and different outdoor activities change the icon grade',()=>{
   const mild={temp:58,low:49,wind:5,gust:8,chance:0,codes:[0],snow:0};
@@ -110,13 +114,22 @@ test('temperature swings and different outdoor activities change the icon grade'
   assert.equal(rating('downhill',{temp:24}),'Good');
   assert.equal(rating('climb',{hourlyTemps:[26,90]}),'Poor');
 });
-test('indoor matches use interests without awarding drive points',()=>{
+test('concerts balance distance and popularity while other indoor matches stay preference-based',()=>{
   const show={name:'Space Wizard',kind:'music',mi:25};
   const preference={artists:'space wizard',music:['Jazz'],gym:['Bouldering']};
-  assert.equal(matchActivity(show,emptyTaste,100).match,null);
-  assert.equal(matchActivity(show,preference).match,95);
-  assert.equal(matchActivity({...show,mi:100},preference).match,95);
-  assert.equal(matchActivity({...show,name:'The 8-Bit Big Band'},preference).match,80);
+  const score=p=>matchActivity({...show,...p},emptyTaste).match;
+  assert.equal(score({mi:50}),50);
+  assert.equal(score({mi:50,listeners:1000}),55);
+  assert.ok(score({mi:25})>score({mi:100}));
+  assert.ok(score({listeners:10000})>score({listeners:100}));
+  const small={town:'Hartford, CT',venue:'Webster Underground'};
+  assert.ok(score(small)<score({...small,venue:'The Webster'}));
+  assert.equal(score({...small,town:'Elsewhere, CT'}),score({}));
+  assert.equal(score({...small,listeners:1000}),score({listeners:1000}));
+  assert.equal(matchActivity(show,preference).match,83);
+  assert.equal(matchActivity({...show,mi:100},preference).match,67);
+  assert.equal(matchActivity({...show,name:'The 8-Bit Big Band'},preference).match,68);
+  assert.equal(matchActivity({...show,mi:0,listeners:500000},preference).match,100);
   assert.equal(matchActivity({...show,kind:'gym',mi:50},preference).match,95);
   assert.equal(matchActivity({...show,kind:'gym',styles:['Rope climbing']},preference).match,0);
 });
