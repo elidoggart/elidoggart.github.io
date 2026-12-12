@@ -226,6 +226,7 @@ nav a[aria-current] { color:var(--crimson); text-decoration:underline; text-unde
 }
 .contact-card-download { width:360px; max-width:100%; overflow:hidden }
 .contact-card-preview { display:flex; align-items:center; gap:18px; padding:22px }
+.contact-card-preview > a[data-photo] { flex:none; border-radius:50% }
 .contact-card-preview img { width:80px; height:80px; object-fit:cover; border-radius:50%; flex-shrink:0 }
 .contact-card-info { display:flex; flex-direction:column; min-width:0; gap:3px; font-size:13px; line-height:1.4; overflow-wrap:anywhere; color:#555 }
 .contact-card-info strong { font-size:20px; color:var(--ink); margin-bottom:4px }
@@ -353,7 +354,7 @@ nav a[aria-current] { color:var(--crimson); text-decoration:underline; text-unde
   figure,.section-images,.entry-summary,.work-role-control,.nimbus-controls { break-inside:avoid }
 }
 
-/* Passions: full-window photo viewer */
+/* Portfolio photo viewer */
 #view-passions .photo-gallery a { cursor:zoom-in }
 html:has(.viewer[open]) { overflow:hidden; overscroll-behavior:none }
 .viewer {
@@ -387,7 +388,11 @@ html:has(.viewer[open]) { overflow:hidden; overscroll-behavior:none }
 }
 .viewer-album { gap:16px; min-width:0 }
 .viewer-album::before { content:""; width:28px; height:2px; background:var(--accent); flex:none }
-.viewer-album strong { font-size:18px; line-height:1.2; letter-spacing:-.01em }
+.viewer-album strong {
+  font-size:18px; line-height:1.2; letter-spacing:-.01em;
+  min-width:0; max-width:100%; overflow:hidden; overflow-wrap:anywhere;
+  display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2;
+}
 .viewer-position {
   gap:9px; font-size:14px; font-variant-numeric:tabular-nums;
   color:#c3c3c7; white-space:nowrap;
@@ -469,12 +474,10 @@ html:has(.viewer[open]) { overflow:hidden; overscroll-behavior:none }
 }
 
 /* PDF documents share the photo viewer's frame and toolbar. */
-.resume-reader .viewer-frame { grid-template-rows:auto minmax(0,1fr) }
+.resume-reader .viewer-frame, .single-photo .viewer-frame { grid-template-rows:auto minmax(0,1fr) }
+.single-photo .viewer-stage { grid-template: minmax(0,1fr) / minmax(0,1fr); padding:0 var(--edge) var(--edge) }
+.single-photo .viewer-image { grid-area:1/1 }
 .resume-reader .viewer-bar { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(max-content,1fr) }
-.resume-reader .viewer-album strong {
-  min-width:0; max-width:100%; overflow:hidden; overflow-wrap:anywhere;
-  display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2;
-}
 .reader-pages { display:flex; align-items:center; flex:none }
 .reader-pages:has(button:not([hidden])) .viewer-position { padding:0; border:0 }
 .resume-reader .viewer-actions { justify-self:end }

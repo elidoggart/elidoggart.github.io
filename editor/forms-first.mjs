@@ -30,7 +30,7 @@ export function createForms({root,getData,changed,settle,status,uploadImage,mark
    const image=element('img',{src:media?uploadImage.url(media.src):'',alt:value.alt||'Selected photo',loading:'lazy'});
    const preview=element('div',{class:'photo-preview'},image,imageActions(value,next=>{Object.assign(value,next);replace(value);draw();}));
    const fields=element('div',{class:'photo-fields'});mount(fields,value,{type:'object',properties:{alt:schema.$defs.image.properties.alt,caption:schema.$defs.image.properties.caption,credit:schema.$defs.image.properties.credit}},path,{onChange:()=>{image.alt=value.alt||'Selected photo';changedValue();}});
-   const more=element('details',{class:'photo-options'},element('summary',{text:'Image link options'})),extra=element('div');more.append(extra);mount(extra,value,{type:'object',properties:{linked:schema.$defs.image.properties.linked,linkLabel:schema.$defs.image.properties.linkLabel}},path);
+   const more=element('details',{class:'photo-options'},element('summary',{text:'Image link options'})),extra=element('div');more.append(extra);mount(extra,value,{type:'object',properties:{linkLabel:schema.$defs.image.properties.linkLabel}},path);
    host.append(preview,fields,more);
   };draw();return host;
  }

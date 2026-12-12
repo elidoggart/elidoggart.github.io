@@ -196,7 +196,9 @@ export function createPDFViewer({closeDocument,icon,control,setupFullscreen}) {
       heading.textContent=heading.title=title;
       find('.reader-original').href=download.href=link.href;
       download.download=filename;
-      download.title=link.matches('.resume-view')?'Download resume':'Download PDF';
+      const isResume=link.matches('.resume-view');
+      download.toggleAttribute('data-resume-download',isResume);
+      download.title=isResume?'Download resume':'Download PDF';
       download.setAttribute('aria-label',download.title);
       prev.hidden=next.hidden=true;
       counter.textContent='';

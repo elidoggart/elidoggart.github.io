@@ -83,7 +83,7 @@
   }
 
   function readRoute() {
-    const [requested, ...entries] = location.hash.slice(1).replace(/\/pdf\/[^/]+$/, '').toLowerCase().split('/');
+    const [requested, ...entries] = location.hash.slice(1).replace(/\/(?:pdf|view)\/[^/]+$/, '').toLowerCase().split('/');
     const section = sectionNames.includes(requested) ? requested : 'work';
     return { section, entries: entries.filter(id => triggers.some(button =>
       button.dataset.expand === id && button.closest('[data-view]').dataset.view === section)) };
@@ -235,13 +235,73 @@
 // Without dialog support, document and photo links still open the original files.
 (() => {
   'use strict';
-  const root = document.getElementById('view-passions');
+  const root = document.getElementById('main');
   if (!root || !window.HTMLDialogElement || !HTMLDialogElement.prototype.showModal) return;
-  const selector = '.photo-gallery figure > a';
+  const selector = 'a[data-photo]';
   const keyFor = link => encodeURIComponent(new URL(link.href).pathname.split('/').pop().replace(/\.[^.]*$/, ''));
-  const galleryPath = () => location.hash.split('/view/')[0];
-  const photos = Array.from(root.querySelectorAll(selector));
-  for (const link of photos) link.setAttribute('aria-haspopup', 'dialog');
+  const galleryPath = () => location.hash.split('/view/')[0] || '#work';
+  // Older drafts can contain bare images. Give every portfolio photo the
+  // same keyboard-accessible link without touching captions or video links.
+  for (const img of root.querySelectorAll('figure img, .contact-card-preview > img')) {
+    let link=img.closest('a');
+    if (!link) {
+      link=document.createElement('a');
+      link.href=img.src;
+      link.target='_blank';
+      link.rel='noopener';
+      link.setAttribute('aria-label','Open image: '+(img.alt || document.querySelector('.name').textContent));
+      img.before(link);
+      link.append(img);
+    }
+    link.dataset.photo='';
+    link.setAttribute('aria-haspopup','dialog');
+  }
+  // Keep each role or photo album separate. A cover repeated inside its
+  // details opens at that picture and gets just one thumbnail in the rail.
+  const albums=new Map();
+  function registerAlbum(group,members) {
+    const seen=new Set();
+    const items=members.filter(link=>{
+      if(seen.has(link.href))return false;
+      seen.add(link.href);
+      return true;
+    });
+    const album={group,items,members};
+    for (const member of members) albums.set(member,album);
+  }
+  for (const entry of root.querySelectorAll('.portfolio-entry')) {
+    const cover=entry.querySelector('.entry-photo '+selector);
+    const panels=entry.querySelectorAll('.entry-details');
+    for (const panel of panels) {
+      // Keep an explicit photo collection separate from nearby illustrations.
+      const photos=[],illustrations=[];
+      for (const link of panel.querySelectorAll(selector)) {
+        (link.closest('.photo-gallery')?photos:illustrations).push(link);
+      }
+      if (cover && !albums.has(cover)) {
+        const same=[photos,illustrations].find(list=>list.some(link=>link.href===cover.href));
+        if(same)same.push(cover);
+        else if(panels.length===1)(photos.length?photos:illustrations).unshift(cover);
+      }
+      if(photos.length)registerAlbum(panel,photos);
+      if(illustrations.length)registerAlbum(panel,illustrations);
+    }
+    if (cover && !albums.has(cover)) registerAlbum(entry,[cover]);
+  }
+  for (const link of root.querySelectorAll(selector)) {
+    if (!albums.has(link)) registerAlbum(link.closest('[data-view]'),[link]);
+  }
+  function writePhotoURL(link,source,push=false) {
+    const url=galleryPath()+'/view/'+albums.get(source).group.id+'~'+keyFor(link);
+    // Rapid swiping can exhaust WebKit's history budget. Keep showing the
+    // selected image even when the browser declines a new history entry.
+    try {
+      if(push)history.pushState({viewer:true},'',url);
+      else history.replaceState(history.state,'',url);
+    } catch(error) {
+      if(error.name!=='SecurityError')throw error;
+    }
+  }
   let dialog, rail, title, position, full, original, image, stage;
   let links = [], index = -1, opener, leavePhotoFullscreen;
   const icons = {
@@ -421,10 +481,10 @@
     const link = links[index];
     const img = link.querySelector('img');
     image.src = original.href = link.href;
-    image.alt = img.alt;
+    image.alt = img.alt || link.getAttribute('aria-label');
     position.textContent = String(index+1).padStart(2,'0')+' / '+String(links.length).padStart(2,'0');
     position.setAttribute('role','status');
-    position.setAttribute('aria-label', position.textContent+' — '+img.alt);
+    position.setAttribute('aria-label', position.textContent+' — '+image.alt);
     const focusThumb = rail.contains(document.activeElement);
     for (const [i,button] of Array.from(rail.children).entries()) {
       button.tabIndex = i===index ? 0 : -1;
@@ -433,16 +493,20 @@
     }
     centerThumb();
     if (focusThumb) rail.children[index].focus({preventScroll:true});
-    if (updateURL && window.top===window.self && location.hash.includes('/view/')) history.replaceState(history.state,'',galleryPath()+'/view/'+keyFor(link));
+    if (updateURL && window.top===window.self && location.hash.includes('/view/')) writePhotoURL(link,opener);
   }
-  function openPhoto(link) {
+  function openPhoto(link,source=link) {
     if (!dialog) buildViewer();
-    const panel = link.closest('.entry-details');
-    links = Array.from(panel.querySelectorAll(selector));
-    opener = link;
-    title.textContent = document.getElementById(panel.getAttribute('aria-labelledby')).textContent;
+    const {group,items}=albums.get(source);
+    links=items;
+    opener=source;
+    title.textContent=title.title=document.getElementById(group.getAttribute('aria-labelledby')).textContent;
+    const single=links.length===1;
+    dialog.classList.toggle('single-photo',single);
+    for(const button of dialog.querySelectorAll('.viewer-nav'))button.hidden=single;
+    rail.hidden=position.hidden=single;
     rail.style.setProperty('--count',links.length);
-    rail.replaceChildren(...links.map((source,i) => {
+    rail.replaceChildren(...(single?[]:links).map((source,i) => {
       const button = document.createElement('button');
       const img = source.querySelector('img');
       button.type = 'button';
@@ -450,6 +514,7 @@
       const thumb = new Image();
       thumb.alt = '';
       thumb.draggable = false;
+      thumb.loading = 'lazy';
       thumb.decoding = 'async';
       thumb.fetchPriority = 'low';
       thumb.src = img.srcset ? img.srcset.split(' ')[0] : img.src;
@@ -457,8 +522,8 @@
       button.onclick = () => select(i);
       return button;
     }));
-    dialog.showModal();
-    select(links.indexOf(link),false);
+    if(!dialog.open)dialog.showModal();
+    select(links.findIndex(item=>item.href===link.href),false);
   }
   function hidePhoto() {
     if (!dialog?.open) return;
@@ -483,18 +548,29 @@
     if (!link || event.defaultPrevented || event.button!==0 || event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return;
     event.preventDefault();
     if (window.top===window.self && /^https?:$/.test(location.protocol)) {
-      history.pushState({viewer:true},'',galleryPath()+'/view/'+keyFor(link));
+      writePhotoURL(link,link,true);
     }
     openPhoto(link);
   });
   function syncViewer() {
     if (window.top!==window.self) return;
-    const photoKey=location.hash.split('/view/')[1];
-    const link=photoKey && photos.find(a=>!a.closest('[hidden]') && keyFor(a)===photoKey);
-    if (!link) hidePhoto();
-    else if (!dialog?.open || links[index]!==link) openPhoto(link);
+    const key=location.hash.split('/view/')[1];
+    if (key) {
+      for(const album of new Set(albums.values())) {
+        // Old photography links used just the filename. The group ID also
+        // distinguishes the same photo reused in different entries.
+        const link=album.items.find(item=>album.group.id+'~'+keyFor(item)===key || keyFor(item)===key);
+        if (!link) continue;
+        const source=link.closest('[hidden]') ? album.members.find(a=>!a.closest('[hidden]')) : link;
+        if (!source) continue;
+        if (!dialog?.open || links[index]!==link) openPhoto(link,source);
+        return;
+      }
+    }
+    hidePhoto();
   }
-  window.addEventListener('popstate',syncViewer);
+  // Back and Forward already emit hashchange for these routes. Closing on
+  // both events can dismiss a new photo opened between the two callbacks.
   window.addEventListener('hashchange',syncViewer);
   if (location.hash.includes('/view/')) requestAnimationFrame(syncViewer);
 })();

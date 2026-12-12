@@ -91,7 +91,7 @@ export function chooseImage({media,sections,current,uploadImage,replace=false,in
   upload.onchange=()=>prepare(upload.files[0]);
   use.onclick=()=>{
    if(use.disabled)return;
-   result={media:chosen,image:{media:chosen.id,alt:alt.value.trim(),caption:caption.value,credit:credit.value,linked:current?.linked??false,linkLabel:current?.media===chosen.id?current.linkLabel:'',lazy:current?.lazy??true}};dialog.close();
+   result={media:chosen,image:{media:chosen.id,alt:alt.value.trim(),caption:caption.value,credit:credit.value,linked:true,linkLabel:current?.media===chosen.id?current.linkLabel:'',lazy:current?.lazy??true}};dialog.close();
   };
   dialog.addEventListener('close',()=>{closed=true;uploadController?.abort();dialog.remove();resolve(result);},{once:true});
   dialog.append(title,help,element('div',{class:'image-source'},uploadButton,upload,uploadHelp),message,error,library,review,footer);

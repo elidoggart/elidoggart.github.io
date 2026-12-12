@@ -30,7 +30,6 @@ export function openAlbum({getData,path,index,name,uploadImage,changed,settle,re
    if(!data.media.some(m=>m.id===result.media.id))data.media.push(result.media);
    if(replace)images[active]=result.image;
    else{
-    result.image.linked=gallery.layout==='photos'||result.image.linked;
     images.push(result.image);active=images.length-1;
    }
    update();draw(true);
@@ -55,10 +54,7 @@ export function openAlbum({getData,path,index,name,uploadImage,changed,settle,re
    input.onblur=settle;
    return el('label',{class:'field'},el('span',{text:label}),input);
   }
-  const linked=el('input',{type:'checkbox'});linked.checked=image.linked;
-  linked.onchange=()=>{settle();image.linked=linked.checked;update();};
-  const options=el('details',{},el('summary',{text:'Link options'}),
-    el('label',{class:'field'},linked,' Open full-size image'),field('linkLabel','Link description',1200));
+  const options=el('details',{},el('summary',{text:'Link options'}),field('linkLabel','Link description',1200));
   const replace=el('button',{text:'Replace',onclick:()=>pick(true)});
   const remove=el('button',{text:'Remove',class:'danger',disabled:images.length<=1,onclick:async()=>{
    if(!await confirmRemoval('this photo','It will be removed from the gallery. The original will stay in your image library.'))return;

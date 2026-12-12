@@ -33,10 +33,11 @@ export function startStats(host = window) {
   const loaded = () => { if (document.visibilityState === 'visible' && !document.prerendering) count('visit'); };
   document.addEventListener('visibilitychange', loaded);
   document.addEventListener('prerenderingchange', loaded);
+  const resumeLinks = 'a.resume-download, a[data-resume-download]';
   document.addEventListener('click', event => {
-    const target = event.target?.closest?.('a.resume-download, [data-view="work"] [data-expand]');
+    const target = event.target?.closest?.(resumeLinks + ', [data-view="work"] [data-expand]');
     if (!target) return;
-    if (target.matches('a.resume-download')) count('resume');
+    if (target.matches(resumeLinks)) count('resume');
     else if (target.getAttribute('aria-expanded') === 'false') count('work', target.dataset.expand);
   }, true);
   loaded();

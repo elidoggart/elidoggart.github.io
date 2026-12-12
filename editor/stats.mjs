@@ -23,7 +23,7 @@ export function createStats({getConfig, getNames, onSignIn}) {
     element('p', {text: 'Simple totals. No visitor profiles or analytics cookies.'}),
     element('div', {class: 'stats-actions'}, element('label', {}, 'Show ', range), refresh, signIn), message, content,
     element('details', {class: 'stats-explanation'}, element('summary', {text: 'What these numbers mean'}),
-      element('p', {text: 'A visit is one loaded page, including reloads. Each résumé link and work dropdown is counted at most once per page load. These are visits and clicks, not unique people. A download click does not prove the PDF was saved.'}),
+      element('p', {text: 'A visit is one loaded page, including reloads. The two résumé download buttons share one count per page load. Each work dropdown also counts once per page load. A download click does not prove the PDF was saved.'}),
       element('p', {text: 'Editor previews are excluded. Privacy settings, blockers and undetected bots can affect totals. Direct / unknown includes apps that hide the referring website. Dates use UTC.'}),
       element('p', {text: 'Use this link on LinkedIn to label its visits reliably: '}),
       element('a', {href: 'https://www.elidoggart.com/l', target: '_blank', rel: 'noopener', text: 'elidoggart.com/l'})));
