@@ -3,9 +3,10 @@ const base='https://api.data.jambase.com/v3/';
 const genres={'edm':'Electronic','country-music':'Country','jamband':'Jam','jam-band':'Jam'};
 const label=s=>typeof s==='string'?s.trim():'';
 const title=s=>genres[s]||s.replaceAll('-',' ').replace(/\b\w/g,c=>c.toUpperCase());
-function secure(value){
+function secure(value,jambaseOnly=false){
   try{
     const url=new URL(value);
+    if(jambaseOnly&&url.hostname!=='www.jambase.com'&&url.hostname!=='jambase.com')return;
     if(url.protocol==='https:'&&!url.username&&!url.password)return value;
   }catch{}
 }
@@ -15,7 +16,9 @@ export function show(event){
   const venue=event.location,address=venue?.address;
   const lat=Number(venue?.geo?.latitude??NaN),lon=Number(venue?.geo?.longitude??NaN);
   const start=/^(\d{4}-\d\d-\d\d)(?:T(\d\d):(\d\d))?/.exec(event.startDate);
-  const url=secure(event.offers?.find(o=>o.category==='ticketingLinkPrimary')?.url)||secure(event.url);
+  // Keep the primary ticket URL, including its original query string, verbatim.
+  const ticket=event.offers?.filter(o=>o.category==='ticketingLinkPrimary').map(o=>secure(o.url)).find(Boolean);
+  const url=ticket||secure(event.url,true);
   if(!start||!label(event.name)||!label(venue?.name)||!Number.isFinite(lat+lon)||
       Math.abs(lat)>90||Math.abs(lon)>180||!url)return null;
   // JamBase supplies the venue's local time without a UTC offset.
@@ -24,7 +27,7 @@ export function show(event){
   const performers=event.performer||[];
   const genre=performers.flatMap(p=>p.genre||[]).map(label).find(Boolean);
   const region=address?.addressRegion;
-  return {id:'jb-'+event.identifier,kind:'music',jambase:true,venue:label(venue.name),lat,lon,
+  return {id:'jb-'+event.identifier,kind:'music',jambase:true,hasTicket:!!ticket,venue:label(venue.name),lat,lon,
     name:label(event.name),town:[address?.addressLocality,region?.alternateName||region?.name].map(label).filter(Boolean).join(', '),
     artists:performers.map(p=>label(p.name)).filter(Boolean),genre:genre?title(genre):'',date,time,url};
 }

@@ -38,8 +38,17 @@ function Weather({day,night,size=15}){
   const Icon=night&&day.condition==='Clear'?Moon:night&&day.condition==='Partly cloudy'?CloudMoon:weatherIcons[day.condition];
   return <Icon size={size} aria-hidden/>;
 }
-function Link({href,children,...rest}){
-  return <a href={href} target="_blank" rel="noopener noreferrer" {...rest}>{children}</a>;
+function Link({href,children,nofollow=false,...rest}){
+  return <a href={href} target="_blank" rel={nofollow?'nofollow noopener noreferrer':'noopener noreferrer'} {...rest}>{children}</a>;
+}
+function JamBaseCredit(){
+  return <Link href="https://www.jambase.com/" nofollow>Concert data by JamBase</Link>;
+}
+function ShowLink({place,className}){
+  const label=place.hasTicket?'Tickets':'Show details';
+  return <Link className={className} href={place.url} nofollow aria-label={label+' for '+place.name}>
+    {label}<ArrowUpRight size={14} aria-hidden/>
+  </Link>;
 }
 
 function AreaMap({origin,places,selected,onSelect}){
@@ -289,6 +298,7 @@ function Row({place:p,n,dates,active,onSelect,saved,onSave}){
       {p.lowSnow?<span className="closed-status">Low snow</span>:p.closed?<span className="closed-status">{p.closure.reason}</span>:inside?<span className="match">{p.match==null?'—':p.match+'%'}</span>:
         <span className="day-strip">{p.days.map((d,i)=><WeatherCell key={i} day={d} date={dates[i]} snow={p.snow?.byDate[dates[i]]}/>)}</span>}
     </button>
+    {p.jambase&&<ShowLink place={p} className="show-link"/>}
     <Save place={p} onSave={onSave} saved={saved}/>
   </div>;
 }
@@ -309,7 +319,7 @@ function Details({place,number,dates,origin,onSave,saved,focus}){
     {p.date&&<p className="show-time">{pretty(p.date,{weekday:'long',month:'short',day:'numeric'})} · {p.time}{p.soldOut?' · Sold out':''}</p>}
     <div className="links">
       <Link href={url}><Navigation size={13}/>{distance(p)} · {duration(p.minutes)}<ArrowUpRight size={14}/></Link>
-      <Link href={p.url}>{p.ticketmaster?'Ticketmaster':p.date?'Show details':p.kind==='gym'?'Gym website':p.kind==='museum'?'Plan a visit':p.kind==='games'?'Private bookings':p.slug?'Indy details':p.url.startsWith('https://openskimap.org/')?'Ski map':p.forest?'Look up area':p.kind==='downhill'?'Resort website':p.kind==='climb'?'Access info':'Trail info'}<ArrowUpRight size={14}/></Link>
+      {p.jambase?<ShowLink place={p}/>:<Link href={p.url}>{p.ticketmaster?'Ticketmaster':p.date?'Show details':p.kind==='gym'?'Gym website':p.kind==='museum'?'Plan a visit':p.kind==='games'?'Private bookings':p.slug?'Indy details':p.url.startsWith('https://openskimap.org/')?'Ski map':p.forest?'Look up area':p.kind==='downhill'?'Resort website':p.kind==='climb'?'Access info':'Trail info'}<ArrowUpRight size={14}/></Link>}
     </div>
     {p.kind==='downhill'&&<div className="affiliation">{p.pass?<Link href={p.passUrl||passSites[p.pass]}>{passLabel(p)} ↗</Link>:passLabel(p)}
       <Link href={p.statusUrl}>{p.closed?closureLabel(p):p.openRuns+' of '+p.totalRuns+' trails open'} ↗</Link></div>}
@@ -684,7 +694,7 @@ function App(){
       {' '}Best trip lists places without a forecast last, using terrain per drive hour where available.
     </p>}
     {includeShows&&<div className="calendar-note">
-      <span role="status">{listings?<><Link href="https://www.jambase.com/">Concert data by JamBase</Link>
+      <span role="status">{listings?<><JamBaseCredit/>
         {listings.stale?' · Update unavailable · Last checked ':' · Checked '}{stamp(listings.checked)}
         {listings.partial?' · Limited listings on some dates':''}</>:checkingShows?'Checking concert listings…':
         liveShows?'Ticketmaster and venue listings':'Selected Northeast shows · Checked '+checked}</span>
@@ -722,6 +732,7 @@ function App(){
     <footer>Northeast picks &amp; U.S. national forests <span>Forecasts by <Link href="https://open-meteo.com/">Open-Meteo</Link> · Routes by <Link href="https://project-osrm.org/">OSRM</Link></span><Scoring/></footer>
     {mobile&&<dialog className="mobile-map" ref={modal} onClose={()=>setShowMap(false)} aria-label={inside?"Map and venue details":"Map and forecast"}>
       <div className="dialog-top"><span>{countText} near {origin.label}</span><button onClick={()=>setShowMap(false)} aria-label="Close map"><X size={18}/></button></div>
+      {showMap&&includeShows&&listings&&<div className="calendar-note"><JamBaseCredit/></div>}
       {showMap&&mapPanel}
     </dialog>}
     <Info dialog={info} checkedAt={results.checkedAt}/>

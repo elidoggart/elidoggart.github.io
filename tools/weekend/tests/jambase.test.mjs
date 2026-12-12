@@ -63,6 +63,7 @@ test('concurrent nearby searches share an empty day, page through one range and 
   assert.equal(event.town,'New Haven, CT');
   assert.equal(event.genre,'Electronic');
   assert.equal(event.url,'https://tickets.example/1?ref=jb');
+  assert.equal(event.hasTicket,true);
   f.reply=()=>page();
   await f.search(query([2,3,4,7]));
   assert.deepEqual(f.requests.slice(2).map(p=>[p.eventDateFrom,p.eventDateTo]),[[day(3),day(4)],[day(7),day(7)]]);
@@ -249,4 +250,17 @@ test('900 calls is a hard stop even with an upstream counter stuck at zero',asyn
   assert.equal(f.requests.length,900);
   assert.equal(f.checks,900);
   assert.equal(f.store.get('usage').used,900);
+});
+
+test('preserve primary ticket links exactly and fall back only to the JamBase event page',async()=>{
+  const f=fixture();
+  const primary='https://tickets.example/c/1?ref=jb&target=a%2Fb%20c#buy';
+  const secondary={category:'ticketingLinkSecondary',url:'https://other.example/2'};
+  f.reply=()=>page([
+    concert(1,1,{offers:[secondary,{category:'ticketingLinkPrimary',url:primary}]}),
+    concert(2,1,{offers:[secondary]}),
+    concert(3,1,{offers:[],url:'https://www.jambase.com.example.com//show/3'})
+  ]);
+  const {days}=await f.search(query([1]));
+  assert.deepEqual(days[0].events.map(e=>[e.url,e.hasTicket]),[[primary,true],['https://www.jambase.com/show/2',false]]);
 });
