@@ -1,5 +1,6 @@
 import {matchesImageUpload,imageUploadType,documentPaths,isResumeUpload,isImageUpload,verifyResume,maxResumeBytes} from '../lib/pdf.mjs';
 import {assertValid} from '../lib/schema.mjs';
+import {onlyCopy} from '../lib/only-copy.mjs';
 const contentPath='content/portfolio.json';
 const base64=bytes=>{let binary='';for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));return btoa(binary);};
 const fingerprint=data=>JSON.stringify(data);
@@ -22,7 +23,7 @@ export function createRemote(config,{apiFactory,fetcher=fetch,now=()=>Date.now()
    try{
     const pending=(async()=>{const response=await fetcher(url,{...options,signal:abort.signal});return {response,value:response.ok&&response.status!==204?await response.json():null};})();
     const result=await Promise.race([pending,new Promise((resolve,reject)=>{timer=setTimeout(()=>{timedOut=true;abort.abort();reject(Error('timeout'));},requestTimeout);})]);
-    if(reading&&attempt<readRetries&&[429,500,502,503,504].includes(result.response.status)){await pause(1000*(attempt+1));continue;}
+    if(reading&&attempt<readRetries&&[500,502,503,504].includes(result.response.status)){await pause(1000*(attempt+1));continue;}
     return result;
    }catch(e){
     if(parent.aborted)throw Error('The GitHub operation was cancelled. Your local draft is safe.');
@@ -126,8 +127,18 @@ export function createRemote(config,{apiFactory,fetcher=fetch,now=()=>Date.now()
    try{await api.setPullRequestStatus(saved.pr,'draft');}catch{saved.warning='Draft saved; GitHub could not update its draft label.';}return saved;
   });
  }
- async function publicJSON(path){const {response,value}=await transport('https://api.github.com'+repo+path,{headers:{Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2026-03-10'},cache:'no-store',redirect:'error'});if(!response.ok)throw Error(response.status===403||response.status===429?'GitHub status checks are temporarily rate-limited. Your draft is saved. Wait a few minutes and try again.':'Public validation/deployment status is unavailable. Try again later.');return value;}
- async function syncDraft(data){return exclusive(async()=>{
+ async function publicJSON(path){
+  const {response,value}=await transport('https://api.github.com'+repo+path,{headers:{Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2026-03-10'},cache:'no-store',redirect:'error'});
+  if(response.ok)return value;
+  if(response.status===429||response.status===403&&response.headers.get('x-ratelimit-remaining')==='0'){
+   const reset=Number(response.headers.get('x-ratelimit-reset'))*1000;
+   const retryAt=reset>now()?reset:now()+(Number(response.headers.get('retry-after'))||60)*1000;
+   const time=new Date(retryAt).toLocaleTimeString([],{hour:'numeric',minute:'2-digit',second:'2-digit'});
+   throw Object.assign(Error('GitHub paused status checks. Your draft is saved. Try again after '+time+'.'),{retryAt});
+  }
+  throw Error('Public validation or deployment status is unavailable. Try again later.');
+ }
+ async function syncDraft(data,waitForCheck){return exclusive(async()=>{
   if(fingerprint(data)!==savedData)throw Error('Save the current changes before checking publication.');
   const draft=await findDraft();if(!draft||draft.head!==expectedHead)throw Error('The GitHub draft changed. Click Publish again to review the latest version.');
   const main=await request(repo+'/branches/'+config.branch);if(main.commit.sha!==publishedHead)throw Error('The website changed while preparing publication. Click Publish again to reconcile the latest version.');
@@ -136,14 +147,14 @@ export function createRemote(config,{apiFactory,fetcher=fetch,now=()=>Date.now()
   if(!comparison.behind_by)return;
   const before=expectedHead;updatingPR=draft.pr.number;
   try{await request(repo+'/pulls/'+updatingPR+'/update-branch',{method:'PUT',body:JSON.stringify({expected_head_sha:before})});}finally{updatingPR=null;}
-  for(let attempt=0;attempt<30;attempt++){
-   await pause(2000);const updated=await findDraft();
-   if(updated&&updated.head!==before){if(fingerprint(updated.data)!==fingerprint(data))throw Error('Updating the draft also changed its content. Click Publish again and choose which version to use.');expectedHead=updated.head;return;}
+  for(let attempt=0;attempt<6;attempt++){
+   await waitForCheck(10000,'sync');const updated=await findDraft();
+   if(updated&&updated.head!==before){if(fingerprint(updated.data)!==fingerprint(data))throw Error('Updating the draft also changed its content. Click Publish again and choose which version to use.');expectedHead=updated.head;return true;}
   }
   throw Error('GitHub is still updating the saved draft. Wait a moment, then click Publish again.');
  });}
- async function review(data,{wait=false}={}){
-  if(wait)await syncDraft(data);
+ async function review(data,{wait=false,fresh=false,waitForCheck=pause}={}){
+  if(wait&&await syncDraft(data,waitForCheck))fresh=true;
   data=structuredClone(data);
   check();if(fingerprint(data)!==savedData)throw Error('Save the current changes to the GitHub draft before publishing.');const draft=await findDraft();if(!draft||draft.head!==expectedHead)throw Error('The GitHub draft changed. Load and review the latest version.');
   const files=[];for(let page=1;;page++){
@@ -151,13 +162,20 @@ export function createRemote(config,{apiFactory,fetcher=fetch,now=()=>Date.now()
    if(batch.length<100)break;if(page>=10)throw Error('This draft changes too many files. Review it in GitHub.');
   }
   if(files.some(f=>!['added','modified'].includes(f.status)||(f.filename!==contentPath&&!isResumeUpload(f.filename)&&(!isImageUpload(f.filename)||!data.media.some(m=>m.src===f.filename)))))throw Error('This pull request changes files outside the approved portfolio content. Review it in GitHub.');
+  // Estimate the duration using the same prose-only rule as the build.
+  // This affects timing only. Every draft still needs a successful check
+  // for this exact head, and confirmation always rechecks it immediately.
+  const quick=files.length===1&&files[0].filename===contentPath&&onlyCopy(JSON.parse(publishedData),data);
+  const deadline=now()+720000;
+  let delay=wait&&fresh?(quick?90000:300000):0;
   for(let attempt=0;;attempt++){
+   if(delay){await waitForCheck(delay,'validation');check();}
    const checks=await publicJSON('/commits/'+draft.head+'/check-runs?per_page=100&filter=latest');const required=checks.check_runs?.filter(c=>c.name===config.requiredCheck&&c.app?.slug==='github-actions'&&c.head_sha===draft.head)||[];
    if(required.length===1&&required[0].status==='completed'&&required[0].conclusion==='success')break;
    if(required.length>1)throw Error('GitHub returned conflicting validation results. Review the draft checks in GitHub.');
    if(required.length===1&&required[0].status==='completed')throw Error('The draft validation check did not pass ('+required[0].conclusion+'). Open Review public draft to see the check details. Your changes are saved.');
-   if(!wait||attempt>=72){const error=Error('GitHub is still validating your saved draft. Nothing has failed or been published. Wait a moment, then click Publish again.');error.pending=true;throw error;}
-   await pause(10000);check();
+   delay=Math.min(120000,deadline-now());
+   if(!wait||delay<=0||attempt>=12){const error=Error('GitHub is still validating your saved draft. Nothing has failed or been published. Wait a moment, then click Publish again.');error.pending=true;throw error;}
   }
   // Like check-runs, read public readiness without the app's restricted status visibility.
   // The authenticated merge below still enforces GitHub's branch rules and exact head.
@@ -165,7 +183,7 @@ export function createRemote(config,{apiFactory,fetcher=fetch,now=()=>Date.now()
    pr=await publicJSON('/pulls/'+draft.pr.number);
    // Other checks can finish after validate. Retry briefly, but accept only clean below.
    const retryable=pr.mergeable===null||pr.mergeable_state==='unknown'||(pr.mergeable===true&&pr.mergeable_state==='unstable');
-   if(!wait||!retryable||attempt>=15)break;await pause(2000);
+   if(!wait||!retryable||attempt>=2)break;await waitForCheck(15000,'readiness');check();
   }
   if(pr.head?.sha!==expectedHead)throw Error('The saved draft changed while checking it. Click Publish again to review the latest version.');
   if(pr.state!=='open')throw Error('This draft is already closed. Click Publish again to load the latest published version.');
@@ -186,7 +204,32 @@ export function createRemote(config,{apiFactory,fetcher=fetch,now=()=>Date.now()
   if(result.merged!==true||!sha(result.sha))throw Error('GitHub did not confirm a merge. Check the pull request before retrying.');
   expectedHead=null;savedData=null;publishedHead=null;return {sha:result.sha,pullRequest:latest.url};
  });}
- async function deployment(revision){if(!sha(revision))throw Error('Invalid deployment revision.');const deployments=await publicJSON('/deployments?sha='+revision+'&environment=github-pages&per_page=10');const current=deployments.find(d=>d.sha===revision&&d.environment==='github-pages');if(!current)return {state:'pending'};const statuses=await publicJSON('/deployments/'+current.id+'/statuses?per_page=10');const status=statuses[0];return {state:status?.state||'pending',url:status?.environment_url||'',logURL:status?.log_url||''};}
+ async function deployment(revision,{checkGitHub=true}={}){
+  if(!sha(revision))throw Error('Invalid deployment revision.');
+  // The Pages build writes its exact revision. A cache-busting query keeps
+  // an old CDN response from hiding a successful deployment.
+  let live;
+  try{
+   const url=new URL('/build.json',config.editorOrigin);
+   url.searchParams.set('check',String(now()));
+   const response=await fetcher(url.href,{cache:'no-store',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(8000)});
+   if(response.ok)live=(await response.json()).revision;
+  }catch{ /* The website can be unreachable while GitHub is deploying it. */ }
+  if(live===revision)return {state:'success'};
+  const pending={state:sha(live)?'pending':'unavailable'};
+  if(!checkGitHub)return pending;
+  try{
+   const deployments=await publicJSON('/deployments?sha='+revision+'&environment=github-pages&per_page=10');
+   const current=deployments.find(d=>d.sha===revision&&d.environment==='github-pages');
+   if(!current)return pending;
+   const statuses=await publicJSON('/deployments/'+current.id+'/statuses?per_page=10');
+   const status=statuses[0];
+   if(status?.state==='success'&&sha(live))return pending;
+   return {state:status?.state||'pending',url:status?.environment_url||'',logURL:status?.log_url||''};
+  }catch(error){
+   return {...pending,retryAt:error.retryAt};
+  }
+ }
  async function media(data,ref){check();if(!sha(ref))throw Error('Invalid media revision.');const results=new Map();for(const m of data.media.filter(m=>m.id.startsWith('upload-'))){
   const bytes=await fileBytes(m.src,ref,2_000_000,'uploaded image');const hash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(x=>x.toString(16).padStart(2,'0')).join('').slice(0,20);
   if(bytes.length>2_000_000||m.id!=='upload-'+hash||!matchesImageUpload(m.src,bytes,hash))throw Error('GitHub image bytes do not match their stable filename.');
