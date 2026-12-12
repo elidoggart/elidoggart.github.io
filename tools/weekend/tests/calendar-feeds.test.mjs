@@ -64,7 +64,7 @@ test('regional venue refreshes are shared, degrade independently, expire and nev
   const requests=[];
   const load=venueCalendars({store,now:()=>time,fetcher:async(url,opts)=>{
     requests.push([url,opts.headers]);
-    if(failed||!url.includes('passim'))throw Error('Offline');
+    if(failed||new URL(url).origin!=='https://www.passim.org')throw Error('Offline');
     return new Response(passim);
   }});
   assert.deepEqual(await load(region,true),[]);
@@ -84,9 +84,10 @@ test('a keyless preview can show venue calendars without consuming JamBase or ca
   const store=memory(),now=()=>Date.parse('2026-12-12T12:00:00Z'),params=new URLSearchParams({lat:42.5,lon:-71.5,limit:25,dates:date,calendars:1});
   const requests=[];
   const search=concertCache({store,now,fetcher:async url=>{
-    requests.push(url);
-    if(url.includes('passim'))return new Response(passim);
-    if(url.includes('musicbrainz.org'))return Response.json({artists:[]});
+    const {origin}=new URL(url);
+    requests.push(origin);
+    if(origin==='https://www.passim.org')return new Response(passim);
+    if(origin==='https://musicbrainz.org')return Response.json({artists:[]});
     throw Error('Offline');
   }});
   const [a,b]=await Promise.all([search(params),search(params)]);
@@ -95,19 +96,19 @@ test('a keyless preview can show venue calendars without consuming JamBase or ca
   assert.equal(a.days[0].events.length,2);
   params.set('listeners','0');
   await search(params);
-  assert.equal(requests.filter(s=>s.includes('passim')).length,1);
-  assert.ok(!requests.some(s=>s.includes('jambase.com')));
+  assert.deepEqual(requests.sort(),['https://awsapi.citywinery.com','https://musicbrainz.org','https://www.passim.org']);
   assert.equal(store.get('usage'),undefined);
 });
 test('artist name aliases and accents resolve once, ambiguous names and partial matches are skipped',async()=>{
   let time=Date.parse(date),calls=0,stats=0;
   const f=listenerLookup({store:memory(),now:()=>time,pause:async ms=>time+=ms,fetcher:async(url,options)=>{
-    if(url.includes('musicbrainz.org')){
+    if(new URL(url).origin==='https://musicbrainz.org'){
       if(++calls===1)return new Response('',{status:503,headers:{'Retry-After':'3'}});
       return Response.json({artists:[
         {id:'a',name:'Li’l Écho',aliases:[{type:'Artist name',name:'Alias'}]},
         {id:'b',name:'Common'},{id:'c',name:'Common'},{id:'d',name:'Tribute Band'}]});
     }
+    assert.equal(new URL(url).origin,'https://api.listenbrainz.org');
     assert.deepEqual(JSON.parse(options.body).artist_mbids,['a']);
     if(++stats===1)throw Error('Offline');
     return Response.json([{artist_mbid:'a',total_user_count:150}]);
