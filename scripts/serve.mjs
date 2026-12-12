@@ -6,12 +6,32 @@ import path from 'node:path';
 const browserTest=process.argv.includes('--browser-test');
 const root=await fs.realpath(browserTest?'.local/browser-dist':'dist');const port=browserTest?4175:Number(process.env.PORT||4173);
 const types={'.wasm':'application/wasm','.vcf':'text/vcard','.mp4':'video/mp4','.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/javascript','.mjs':'text/javascript','.json':'application/json','.webp':'image/webp','.jpg':'image/jpeg','.png':'image/png','.svg':'image/svg+xml','.ico':'image/x-icon','.woff2':'font/woff2','.pdf':'application/pdf','.csv':'text/csv'};
+let readOpenResorts;
 const server=http.createServer(async(req,res)=>{
  try{
   if(!['GET','HEAD'].includes(req.method)){res.writeHead(405);return res.end();}
   const boundPort=server.address().port;
   if(req.headers.host!==`127.0.0.1:${boundPort}`&&req.headers.host!==`localhost:${boundPort}`){res.writeHead(403);return res.end();}
   let pathname=decodeURIComponent(new URL(req.url,`http://127.0.0.1:${port}`).pathname);if(pathname.endsWith('/'))pathname+='index.html';
+  if(!browserTest&&pathname==='/tools/weekend/open.json'){
+   if(req.headers['sec-fetch-site']!=='same-origin'){res.writeHead(403);return res.end();}
+   if(!readOpenResorts){
+    const {terrainReader}=await import('./weekend-lifts.mjs');
+    const snapshot=JSON.parse(await fs.readFile(new URL('../tools/weekend/lib/open.json',import.meta.url),'utf8'));
+    readOpenResorts??=terrainReader(snapshot);
+   }
+   const status=await readOpenResorts();
+   res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});
+   return res.end(req.method==='HEAD'?undefined:JSON.stringify(status));
+  }
+  if(!browserTest&&process.env.TICKETMASTER_API_KEY&&pathname==='/tools/weekend/events.json'){
+   if(req.headers['sec-fetch-site']!=='same-origin'){res.writeHead(403);return res.end();}
+   const {localShows}=await import('./weekend-events.mjs');
+   const params=new URL(req.url,'http://localhost').searchParams;
+   const events=await localShows(params,process.env.TICKETMASTER_API_KEY).catch(()=>[]);
+   res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});
+   return res.end(req.method==='HEAD'?undefined:JSON.stringify({events}));
+  }
   const file=await fs.realpath(path.join(root,pathname));if(!file.startsWith(root+path.sep))throw Error();
   const stat=await fs.stat(file);if(!stat.isFile())throw Error();
   const headers={'Content-Type':types[path.extname(file)]||'application/octet-stream','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Accept-Ranges':'bytes'};

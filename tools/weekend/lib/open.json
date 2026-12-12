@@ -1,0 +1,2591 @@
+{
+ "checked": "2026-12-12T01:27:16.228Z",
+ "runs": {
+  "minnesota/afton-alps": {
+   "runs": [
+    3,
+    33
+   ],
+   "lifts": [
+    4,
+    21
+   ],
+   "base": "15",
+   "past": null,
+   "next": 0.1
+  },
+  "utah/alta-ski-area": {
+   "runs": [
+    93,
+    118
+   ],
+   "lifts": [
+    5,
+    8
+   ],
+   "base": "47",
+   "past": null,
+   "next": 8
+  },
+  "alaska/alyeska-resort": {
+   "runs": [
+    14,
+    76
+   ],
+   "lifts": [
+    6,
+    7
+   ],
+   "base": "11-76",
+   "past": 5,
+   "next": 25
+  },
+  "minnesota/andes-tower-hills-ski-area": {
+   "runs": [
+    2,
+    16
+   ],
+   "lifts": [
+    2,
+    6
+   ],
+   "base": "1-5",
+   "past": null,
+   "next": 0.1
+  },
+  "new-mexico/angel-fire-resort": {
+   "runs": [
+    8,
+    95
+   ],
+   "lifts": [
+    5,
+    8
+   ],
+   "base": "10",
+   "past": null,
+   "next": 1
+  },
+  "colorado/arapahoe-basin-ski-area": {
+   "runs": [
+    9,
+    147
+   ],
+   "lifts": [
+    4,
+    9
+   ],
+   "base": "18",
+   "past": 4,
+   "next": 4
+  },
+  "arizona/arizona-snowbowl": {
+   "runs": [
+    26,
+    61
+   ],
+   "lifts": [
+    8,
+    9
+   ],
+   "base": "19",
+   "past": null,
+   "next": null
+  },
+  "colorado/aspen-snowmass": {
+   "runs": [
+    29,
+    366
+   ],
+   "lifts": [
+    8,
+    41
+   ],
+   "base": "26",
+   "past": 1,
+   "next": 6
+  },
+  "california/bear-mountain": {
+   "runs": [
+    10,
+    26
+   ],
+   "lifts": null,
+   "base": "12-18",
+   "past": null,
+   "next": null
+  },
+  "colorado/beaver-creek": {
+   "runs": [
+    15,
+    173
+   ],
+   "lifts": [
+    6,
+    25
+   ],
+   "base": "18",
+   "past": 1,
+   "next": 7
+  },
+  "new-york/belleayre": {
+   "runs": [
+    7,
+    62
+   ],
+   "lifts": [
+    3,
+    8
+   ],
+   "base": "6-24",
+   "past": null,
+   "next": null
+  },
+  "montana/big-sky-resort": {
+   "runs": [
+    122,
+    320
+   ],
+   "lifts": null,
+   "base": "29",
+   "past": 7,
+   "next": 10
+  },
+  "new-hampshire/black-mountain": {
+   "runs": [
+    5,
+    68
+   ],
+   "lifts": [
+    2,
+    5
+   ],
+   "base": "18-48",
+   "past": null,
+   "next": null
+  },
+  "vermont/bolton-valley": {
+   "runs": [
+    2,
+    71
+   ],
+   "lifts": [
+    2,
+    6
+   ],
+   "base": "5-10",
+   "past": 1,
+   "next": 0.4
+  },
+  "california/boreal": {
+   "runs": [
+    32,
+    34
+   ],
+   "lifts": [
+    5,
+    13
+   ],
+   "base": "24",
+   "past": null,
+   "next": null
+  },
+  "colorado/breckenridge": {
+   "runs": [
+    13,
+    188
+   ],
+   "lifts": [
+    21,
+    35
+   ],
+   "base": "18",
+   "past": 4,
+   "next": 4
+  },
+  "new-hampshire/bretton-woods": {
+   "runs": [
+    3,
+    100
+   ],
+   "lifts": [
+    3,
+    8
+   ],
+   "base": "18-24",
+   "past": null,
+   "next": null
+  },
+  "utah/brian-head-resort": {
+   "runs": [
+    55,
+    61
+   ],
+   "lifts": [
+    6,
+    11
+   ],
+   "base": "30",
+   "past": null,
+   "next": null
+  },
+  "utah/brighton-resort": {
+   "runs": [
+    52,
+    67
+   ],
+   "lifts": [
+    7,
+    9
+   ],
+   "base": "41",
+   "past": null,
+   "next": 8
+  },
+  "idaho/brundage-mountain-resort": {
+   "runs": [
+    16,
+    69
+   ],
+   "lifts": [
+    2,
+    6
+   ],
+   "base": "19-27",
+   "past": 5,
+   "next": 15
+  },
+  "new-hampshire/cannon-mountain": {
+   "runs": [
+    7,
+    98
+   ],
+   "lifts": [
+    2,
+    9
+   ],
+   "base": "5-12",
+   "past": null,
+   "next": null
+  },
+  "colorado/ski-cooper": {
+   "runs": [
+    41,
+    64
+   ],
+   "lifts": [
+    3,
+    5
+   ],
+   "base": "7-9",
+   "past": 2,
+   "next": 3
+  },
+  "colorado/copper-mountain-resort": {
+   "runs": [
+    17,
+    150
+   ],
+   "lifts": [
+    11,
+    24
+   ],
+   "base": "21",
+   "past": 3,
+   "next": 4
+  },
+  "colorado/crested-butte-mountain-resort": {
+   "runs": [
+    17,
+    165
+   ],
+   "lifts": [
+    5,
+    15
+   ],
+   "base": "28",
+   "past": 1,
+   "next": 4
+  },
+  "washington/crystal-mountain-wa": {
+   "runs": [
+    28,
+    85
+   ],
+   "lifts": [
+    6,
+    11
+   ],
+   "base": "18-36",
+   "past": 16,
+   "next": 11
+  },
+  "utah/deer-valley-resort": {
+   "runs": [
+    19,
+    209
+   ],
+   "lifts": [
+    7,
+    32
+   ],
+   "base": "24",
+   "past": null,
+   "next": 4
+  },
+  "nevada/diamond-peak": {
+   "runs": [
+    16,
+    40
+   ],
+   "lifts": [
+    5,
+    7
+   ],
+   "base": "8-20",
+   "past": null,
+   "next": null
+  },
+  "montana/discovery-ski-area": {
+   "runs": [
+    15,
+    74
+   ],
+   "lifts": [
+    4,
+    8
+   ],
+   "base": "12-15",
+   "past": 2,
+   "next": 9
+  },
+  "california/dodge-ridge": {
+   "runs": [
+    65,
+    71
+   ],
+   "lifts": [
+    6,
+    11
+   ],
+   "base": "53",
+   "past": null,
+   "next": null
+  },
+  "colorado/eldora-mountain-resort": {
+   "runs": [
+    12,
+    63
+   ],
+   "lifts": [
+    7,
+    10
+   ],
+   "base": "20-21",
+   "past": 1,
+   "next": 1
+  },
+  "minnesota/giants-ridge-resort": {
+   "runs": [
+    5,
+    35
+   ],
+   "lifts": [
+    3,
+    8
+   ],
+   "base": "12-18",
+   "past": null,
+   "next": 0.5
+  },
+  "new-york/gore-mountain": {
+   "runs": [
+    6,
+    108
+   ],
+   "lifts": null,
+   "base": "6-12",
+   "past": null,
+   "next": null
+  },
+  "colorado/ski-granby-ranch": {
+   "runs": [
+    4,
+    45
+   ],
+   "lifts": [
+    3,
+    6
+   ],
+   "base": "19",
+   "past": 2,
+   "next": 2
+  },
+  "wyoming/grand-targhee-resort": {
+   "runs": [
+    59,
+    95
+   ],
+   "lifts": [
+    4,
+    6
+   ],
+   "base": "37",
+   "past": 7,
+   "next": 22
+  },
+  "montana/great-divide": {
+   "runs": [
+    3,
+    127
+   ],
+   "lifts": [
+    3,
+    6
+   ],
+   "base": "6-12",
+   "past": 1,
+   "next": 5
+  },
+  "california/heavenly-mountain-resort": {
+   "runs": [
+    30,
+    111
+   ],
+   "lifts": [
+    16,
+    27
+   ],
+   "base": "14-20",
+   "past": null,
+   "next": null
+  },
+  "wyoming/hogadon": {
+   "runs": [
+    1,
+    28
+   ],
+   "lifts": [
+    1,
+    2
+   ],
+   "base": "15",
+   "past": null,
+   "next": 3
+  },
+  "california/homewood-mountain-resort": {
+   "runs": [
+    7,
+    67
+   ],
+   "lifts": [
+    2,
+    7
+   ],
+   "base": "14-39",
+   "past": null,
+   "next": null
+  },
+  "colorado/howelsen-hill": {
+   "runs": [
+    2,
+    17
+   ],
+   "lifts": [
+    2,
+    4
+   ],
+   "base": "20",
+   "past": 3,
+   "next": 7
+  },
+  "wyoming/jackson-hole": {
+   "runs": [
+    57,
+    141
+   ],
+   "lifts": [
+    10,
+    13
+   ],
+   "base": "3-38",
+   "past": 11,
+   "next": 9
+  },
+  "vermont/jay-peak": {
+   "runs": [
+    6,
+    82
+   ],
+   "lifts": [
+    2,
+    9
+   ],
+   "base": "12-36",
+   "past": 3,
+   "next": 0.7
+  },
+  "colorado/keystone": {
+   "runs": [
+    23,
+    140
+   ],
+   "lifts": [
+    14,
+    21
+   ],
+   "base": "17",
+   "past": 5,
+   "next": 4
+  },
+  "vermont/killington-resort": {
+   "runs": [
+    13,
+    155
+   ],
+   "lifts": [
+    5,
+    20
+   ],
+   "base": "12-24",
+   "past": null,
+   "next": null
+  },
+  "california/kirkwood": {
+   "runs": [
+    51,
+    84
+   ],
+   "lifts": [
+    9,
+    13
+   ],
+   "base": "26-40",
+   "past": null,
+   "next": null
+  },
+  "nevada/lee-canyon": {
+   "runs": [
+    22,
+    34
+   ],
+   "lifts": [
+    5,
+    7
+   ],
+   "base": null,
+   "past": null,
+   "next": null
+  },
+  "new-hampshire/loon-mountain": {
+   "runs": [
+    14,
+    73
+   ],
+   "lifts": [
+    2,
+    14
+   ],
+   "base": "12-18",
+   "past": null,
+   "next": null
+  },
+  "montana/lost-trail-powder-mtn": {
+   "runs": [
+    21,
+    69
+   ],
+   "lifts": [
+    2,
+    5
+   ],
+   "base": "14-23",
+   "past": 7,
+   "next": 11
+  },
+  "colorado/loveland": {
+   "runs": [
+    5,
+    94
+   ],
+   "lifts": [
+    4,
+    10
+   ],
+   "base": "18",
+   "past": 4,
+   "next": 5
+  },
+  "minnesota/lutsen-mountains": {
+   "runs": [
+    8,
+    93
+   ],
+   "lifts": [
+    4,
+    7
+   ],
+   "base": "36-24",
+   "past": null,
+   "next": 0.5
+  },
+  "california/mammoth-mountain-ski-area": {
+   "runs": [
+    171,
+    180
+   ],
+   "lifts": [
+    22,
+    25
+   ],
+   "base": "36-48",
+   "past": null,
+   "next": null
+  },
+  "washington/mission-ridge": {
+   "runs": [
+    23,
+    55
+   ],
+   "lifts": [
+    5,
+    7
+   ],
+   "base": "12-20",
+   "past": 3,
+   "next": 2
+  },
+  "colorado/monarch-mountain": {
+   "runs": [
+    54,
+    77
+   ],
+   "lifts": [
+    6,
+    9
+   ],
+   "base": "22",
+   "past": 1,
+   "next": 1
+  },
+  "montana/montana-snowbowl": {
+   "runs": [
+    8,
+    37
+   ],
+   "lifts": [
+    2,
+    5
+   ],
+   "base": "6-24",
+   "past": null,
+   "next": 11
+  },
+  "california/mountain-high": {
+   "runs": [
+    8,
+    59
+   ],
+   "lifts": [
+    2,
+    14
+   ],
+   "base": "18-26",
+   "past": null,
+   "next": null
+  },
+  "nevada/mt-rose-ski-tahoe": {
+   "runs": [
+    48,
+    67
+   ],
+   "lifts": [
+    7,
+    8
+   ],
+   "base": "28-40",
+   "past": null,
+   "next": null
+  },
+  "california/northstar-california": {
+   "runs": [
+    59,
+    100
+   ],
+   "lifts": [
+    8,
+    20
+   ],
+   "base": "34",
+   "past": null,
+   "next": null
+  },
+  "tennessee/ober-gatlinburg-ski-resort": {
+   "runs": [
+    3,
+    10
+   ],
+   "lifts": [
+    2,
+    4
+   ],
+   "base": "15-30",
+   "past": null,
+   "next": 0.7
+  },
+  "vermont/okemo-mountain-resort": {
+   "runs": [
+    12,
+    121
+   ],
+   "lifts": [
+    3,
+    21
+   ],
+   "base": "10-15",
+   "past": null,
+   "next": null
+  },
+  "new-mexico/pajarito-mountain-ski-area": {
+   "runs": [
+    4,
+    53
+   ],
+   "lifts": [
+    2,
+    6
+   ],
+   "base": "12",
+   "past": null,
+   "next": null
+  },
+  "california/palisades-tahoe": {
+   "runs": [
+    118,
+    296
+   ],
+   "lifts": [
+    16,
+    39
+   ],
+   "base": "20-32",
+   "past": null,
+   "next": null
+  },
+  "utah/park-city-mountain-resort": {
+   "runs": [
+    61,
+    349
+   ],
+   "lifts": [
+    17,
+    41
+   ],
+   "base": "26",
+   "past": null,
+   "next": 4
+  },
+  "vermont/pico-mountain-at-killington": {
+   "runs": [
+    2,
+    57
+   ],
+   "lifts": [
+    1,
+    6
+   ],
+   "base": null,
+   "past": null,
+   "next": null
+  },
+  "idaho/pomerelle-mountain-resort": {
+   "runs": [
+    3,
+    32
+   ],
+   "lifts": [
+    2,
+    3
+   ],
+   "base": "25",
+   "past": null,
+   "next": 4
+  },
+  "utah/powder-mountain": {
+   "runs": [
+    28,
+    152
+   ],
+   "lifts": [
+    2,
+    8
+   ],
+   "base": "24",
+   "past": null,
+   "next": 6
+  },
+  "minnesota/powder-ridge-ski-area": {
+   "runs": [
+    2,
+    13
+   ],
+   "lifts": [
+    3,
+    7
+   ],
+   "base": "10-12",
+   "past": null,
+   "next": 0.1
+  },
+  "colorado/powderhorn": {
+   "runs": [
+    2,
+    54
+   ],
+   "lifts": [
+    1,
+    5
+   ],
+   "base": "15",
+   "past": null,
+   "next": 4
+  },
+  "colorado/durango-mountain-resort": {
+   "runs": [
+    82,
+    114
+   ],
+   "lifts": [
+    8,
+    12
+   ],
+   "base": "22-26",
+   "past": null,
+   "next": null
+  },
+  "new-hampshire/ragged-mountain-resort": {
+   "runs": [
+    5,
+    57
+   ],
+   "lifts": [
+    1,
+    5
+   ],
+   "base": "12-42",
+   "past": null,
+   "next": null
+  },
+  "montana/red-lodge-mountain": {
+   "runs": [
+    9,
+    70
+   ],
+   "lifts": [
+    3,
+    7
+   ],
+   "base": "9",
+   "past": null,
+   "next": 3
+  },
+  "new-mexico/red-river": {
+   "runs": [
+    9,
+    64
+   ],
+   "lifts": [
+    4,
+    7
+   ],
+   "base": "10-16",
+   "past": null,
+   "next": null
+  },
+  "idaho/schweitzer": {
+   "runs": [
+    11,
+    92
+   ],
+   "lifts": [
+    3,
+    10
+   ],
+   "base": "10-30",
+   "past": null,
+   "next": 5
+  },
+  "california/sierra-at-tahoe": {
+   "runs": [
+    27,
+    49
+   ],
+   "lifts": [
+    5,
+    14
+   ],
+   "base": "18-27",
+   "past": null,
+   "next": null
+  },
+  "idaho/silver-mountain": {
+   "runs": [
+    1,
+    81
+   ],
+   "lifts": [
+    2,
+    7
+   ],
+   "base": "10",
+   "past": 4,
+   "next": 13
+  },
+  "new-mexico/sipapu-ski-and-summer-resort": {
+   "runs": [
+    7,
+    45
+   ],
+   "lifts": [
+    3,
+    6
+   ],
+   "base": "16-12",
+   "past": null,
+   "next": 0.2
+  },
+  "michigan/ski-brule": {
+   "runs": [
+    4,
+    17
+   ],
+   "lifts": [
+    2,
+    11
+   ],
+   "base": "36-60",
+   "past": null,
+   "next": 0
+  },
+  "california/ski-china-peak": {
+   "runs": [
+    9,
+    54
+   ],
+   "lifts": [
+    4,
+    11
+   ],
+   "base": "24",
+   "past": null,
+   "next": null
+  },
+  "new-mexico/ski-santa-fe": {
+   "runs": [
+    32,
+    87
+   ],
+   "lifts": [
+    4,
+    7
+   ],
+   "base": "20",
+   "past": null,
+   "next": 1
+  },
+  "vermont/smugglers-notch-resort": {
+   "runs": [
+    2,
+    78
+   ],
+   "lifts": [
+    1,
+    8
+   ],
+   "base": "12-28",
+   "past": null,
+   "next": 0.4
+  },
+  "wyoming/snow-king-resort": {
+   "runs": [
+    2,
+    41
+   ],
+   "lifts": [
+    2,
+    8
+   ],
+   "base": "8",
+   "past": null,
+   "next": 7
+  },
+  "california/snow-summit": {
+   "runs": [
+    8,
+    33
+   ],
+   "lifts": null,
+   "base": "12-18",
+   "past": null,
+   "next": null
+  },
+  "california/snow-valley": {
+   "runs": [
+    4,
+    32
+   ],
+   "lifts": null,
+   "base": "12-18",
+   "past": null,
+   "next": null
+  },
+  "utah/snowbasin": {
+   "runs": [
+    28,
+    114
+   ],
+   "lifts": [
+    4,
+    13
+   ],
+   "base": "33",
+   "past": null,
+   "next": 8
+  },
+  "utah/snowbird": {
+   "runs": [
+    91,
+    149
+   ],
+   "lifts": [
+    7,
+    14
+   ],
+   "base": "49",
+   "past": null,
+   "next": 9
+  },
+  "wyoming/snowy-range-ski-recreation-area": {
+   "runs": [
+    20,
+    33
+   ],
+   "lifts": [
+    3,
+    5
+   ],
+   "base": "21-16",
+   "past": null,
+   "next": 5
+  },
+  "california/soda-springs": {
+   "runs": [
+    4,
+    19
+   ],
+   "lifts": [
+    2,
+    6
+   ],
+   "base": "32",
+   "past": null,
+   "next": null
+  },
+  "utah/solitude-mountain-resort": {
+   "runs": [
+    38,
+    82
+   ],
+   "lifts": [
+    6,
+    8
+   ],
+   "base": "33",
+   "past": null,
+   "next": 8
+  },
+  "colorado/steamboat": {
+   "runs": [
+    14,
+    184
+   ],
+   "lifts": [
+    12,
+    23
+   ],
+   "base": "14-20",
+   "past": 6,
+   "next": 9
+  },
+  "vermont/stowe-mountain-resort": {
+   "runs": [
+    11,
+    126
+   ],
+   "lifts": [
+    4,
+    12
+   ],
+   "base": "8-20",
+   "past": 3,
+   "next": 0.5
+  },
+  "vermont/stratton-mountain": {
+   "runs": [
+    12,
+    99
+   ],
+   "lifts": [
+    4,
+    14
+   ],
+   "base": "10",
+   "past": null,
+   "next": null
+  },
+  "california/sugar-bowl-resort": {
+   "runs": [
+    94,
+    105
+   ],
+   "lifts": [
+    7,
+    12
+   ],
+   "base": "31-40",
+   "past": null,
+   "next": null
+  },
+  "vermont/sugarbush": {
+   "runs": [
+    4,
+    111
+   ],
+   "lifts": [
+    2,
+    16
+   ],
+   "base": "6-18",
+   "past": 2,
+   "next": null
+  },
+  "maine/sugarloaf": {
+   "runs": [
+    6,
+    176
+   ],
+   "lifts": [
+    4,
+    15
+   ],
+   "base": "10-24",
+   "past": null,
+   "next": null
+  },
+  "idaho/sun-valley": {
+   "runs": [
+    20,
+    124
+   ],
+   "lifts": [
+    2,
+    17
+   ],
+   "base": "28",
+   "past": 1,
+   "next": 1
+  },
+  "utah/sundance": {
+   "runs": [
+    9,
+    85
+   ],
+   "lifts": [
+    5,
+    10
+   ],
+   "base": "20",
+   "past": null,
+   "next": 3
+  },
+  "maine/sunday-river": {
+   "runs": [
+    21,
+    140
+   ],
+   "lifts": [
+    6,
+    19
+   ],
+   "base": "12-18",
+   "past": null,
+   "next": null
+  },
+  "arizona/sunrise-park-resort": {
+   "runs": [
+    39,
+    65
+   ],
+   "lifts": [
+    5,
+    8
+   ],
+   "base": "12",
+   "past": null,
+   "next": null
+  },
+  "california/tahoe-donner": {
+   "runs": [
+    1,
+    17
+   ],
+   "lifts": [
+    2,
+    5
+   ],
+   "base": "24",
+   "past": 1,
+   "next": null
+  },
+  "maine/saddleback-inc": {
+   "runs": [
+    3,
+    68
+   ],
+   "lifts": [
+    2,
+    6
+   ],
+   "base": "15",
+   "past": 1,
+   "next": null
+  },
+  "new-hampshire/waterville-valley": {
+   "runs": [
+    9,
+    62
+   ],
+   "lifts": [
+    2,
+    10
+   ],
+   "base": "25-30",
+   "past": null,
+   "next": null
+  },
+  "new-hampshire/wildcat-mountain": {
+   "runs": [
+    3,
+    48
+   ],
+   "lifts": [
+    1,
+    5
+   ],
+   "base": "14",
+   "past": null,
+   "next": null
+  },
+  "new-york/whiteface-mountain-resort": {
+   "runs": [
+    10,
+    97
+   ],
+   "lifts": [
+    3,
+    11
+   ],
+   "base": "10-30",
+   "past": 1,
+   "next": null
+  },
+  "colorado/telluride": {
+   "runs": [
+    6,
+    149
+   ],
+   "lifts": [
+    4,
+    17
+   ],
+   "base": "28",
+   "past": null,
+   "next": 2
+  },
+  "colorado/vail": {
+   "runs": [
+    38,
+    277
+   ],
+   "lifts": [
+    8,
+    33
+   ],
+   "base": "23",
+   "past": 6,
+   "next": 7
+  },
+  "colorado/winter-park-resort": {
+   "runs": [
+    23,
+    171
+   ],
+   "lifts": [
+    9,
+    24
+   ],
+   "base": "18",
+   "past": 4,
+   "next": 5
+  },
+  "colorado/wolf-creek-ski-area": {
+   "runs": [
+    144,
+    144
+   ],
+   "lifts": [
+    10,
+    11
+   ],
+   "base": "43-50",
+   "past": null,
+   "next": null
+  },
+  "wisconsin/trollhaugen": {
+   "runs": [
+    3,
+    30
+   ],
+   "lifts": [
+    4,
+    8
+   ],
+   "base": "6-24",
+   "past": null,
+   "next": 0.3
+  },
+  "minnesota/welch-village": {
+   "runs": [
+    5,
+    60
+   ],
+   "lifts": [
+    4,
+    10
+   ],
+   "base": "10",
+   "past": null,
+   "next": 0.2
+  },
+  "minnesota/wild-mountain-ski-snowboard-area": {
+   "runs": [
+    8,
+    26
+   ],
+   "lifts": [
+    5,
+    9
+   ],
+   "base": "2-20",
+   "past": null,
+   "next": 0.3
+  },
+  "british-columbia/mount-baldy-ski-corporation": {
+   "runs": [
+    9,
+    40
+   ],
+   "lifts": [
+    2,
+    4
+   ],
+   "base": "21",
+   "past": 2,
+   "next": 4
+  },
+  "alberta/banff-sunshine": {
+   "runs": [
+    47,
+    140
+   ],
+   "lifts": [
+    7,
+    12
+   ],
+   "base": "36",
+   "past": 17,
+   "next": 0.3
+  },
+  "british-columbia/big-white": {
+   "runs": [
+    9,
+    119
+   ],
+   "lifts": [
+    5,
+    16
+   ],
+   "base": "33",
+   "past": 4,
+   "next": 6
+  },
+  "quebec/ski-bromont": {
+   "runs": [
+    1,
+    125
+   ],
+   "lifts": [
+    1,
+    11
+   ],
+   "base": null,
+   "past": null,
+   "next": 2
+  },
+  "british-columbia/hudson-bay-mountain": {
+   "runs": [
+    25,
+    41
+   ],
+   "lifts": [
+    3,
+    4
+   ],
+   "base": "41",
+   "past": 6,
+   "next": 7
+  },
+  "alberta/lake-louise": {
+   "runs": [
+    13,
+    171
+   ],
+   "lifts": [
+    9,
+    13
+   ],
+   "base": "28",
+   "past": 18,
+   "next": null
+  },
+  "quebec/le-massif": {
+   "runs": [
+    6,
+    53
+   ],
+   "lifts": [
+    2,
+    8
+   ],
+   "base": "8-10",
+   "past": 2,
+   "next": 0
+  },
+  "alberta/marmot-basin": {
+   "runs": [
+    5,
+    91
+   ],
+   "lifts": [
+    3,
+    7
+   ],
+   "base": "25",
+   "past": 13,
+   "next": 8
+  },
+  "quebec/mont-blanc": {
+   "runs": [
+    4,
+    42
+   ],
+   "lifts": [
+    3,
+    7
+   ],
+   "base": "8",
+   "past": null,
+   "next": 0.7
+  },
+  "quebec/mont-orford": {
+   "runs": [
+    2,
+    43
+   ],
+   "lifts": [
+    3,
+    7
+   ],
+   "base": "3",
+   "past": null,
+   "next": 3
+  },
+  "british-columbia/mt-washington-alpine-resort": {
+   "runs": [
+    3,
+    84
+   ],
+   "lifts": [
+    3,
+    10
+   ],
+   "base": "14",
+   "past": null,
+   "next": 12
+  },
+  "alberta/ski-banff-norquay": {
+   "runs": [
+    10,
+    60
+   ],
+   "lifts": [
+    4,
+    7
+   ],
+   "base": "12-14",
+   "past": 4,
+   "next": 0.3
+  },
+  "alberta/nakiska-ski-area": {
+   "runs": [
+    8,
+    75
+   ],
+   "lifts": [
+    3,
+    6
+   ],
+   "base": "15-16",
+   "past": 1,
+   "next": 6
+  },
+  "british-columbia/panorama-mountain": {
+   "runs": [
+    15,
+    144
+   ],
+   "lifts": [
+    8,
+    11
+   ],
+   "base": "4-18",
+   "past": 6,
+   "next": 0.2
+  },
+  "british-columbia/revelstoke-mountain": {
+   "runs": [
+    20,
+    42
+   ],
+   "lifts": [
+    3,
+    5
+   ],
+   "base": "43",
+   "past": 19,
+   "next": 2
+  },
+  "british-columbia/silver-star": {
+   "runs": [
+    2,
+    133
+   ],
+   "lifts": [
+    2,
+    10
+   ],
+   "base": "29",
+   "past": 11,
+   "next": 2
+  },
+  "british-columbia/sun-peaks": {
+   "runs": [
+    33,
+    144
+   ],
+   "lifts": [
+    8,
+    13
+   ],
+   "base": "31",
+   "past": 7,
+   "next": 0.6
+  },
+  "quebec/tremblant": {
+   "runs": [
+    5,
+    102
+   ],
+   "lifts": [
+    6,
+    14
+   ],
+   "base": null,
+   "past": null,
+   "next": 0.8
+  },
+  "british-columbia/whistler-blackcomb": {
+   "runs": [
+    89,
+    295
+   ],
+   "lifts": [
+    12,
+    26
+   ],
+   "base": "54",
+   "past": 6,
+   "next": 5
+  }
+ },
+ "closed": {
+  "california/bear-valley": {
+   "reason": "Temporarily closed",
+   "projected": null
+  },
+  "minnesota/buck-hill": {
+   "reason": "Temporarily closed",
+   "projected": null
+  },
+  "minnesota/buena-vista-ski-area": {
+   "reason": "Temporarily closed",
+   "projected": null
+  },
+  "wisconsin/cascade-mountain": {
+   "reason": "Temporarily closed",
+   "projected": null
+  },
+  "north-carolina/cataloochee-ski-area": {
+   "reason": "Temporarily closed",
+   "projected": null
+  },
+  "wisconsin/granite-peak-ski-area": {
+   "reason": "Temporarily closed",
+   "projected": null
+  },
+  "idaho/lookout-pass-ski-area": {
+   "reason": "Temporarily closed",
+   "projected": null
+  },
+  "california/mt-baldy": {
+   "reason": "Temporarily closed",
+   "projected": null
+  },
+  "new-mexico/sandia-peak": {
+   "reason": "Temporarily closed",
+   "projected": null
+  },
+  "iowa/seven-oaks": {
+   "reason": "Temporarily closed",
+   "projected": null
+  },
+  "new-mexico/ski-apache": {
+   "reason": "Temporarily closed",
+   "projected": null
+  },
+  "michigan/snowriver-mountain-resort": {
+   "reason": "Temporarily closed",
+   "projected": null
+  },
+  "north-carolina/sugar-mountain-resort": {
+   "reason": "Temporarily closed",
+   "projected": null
+  },
+  "wisconsin/sunburst": {
+   "reason": "Temporarily closed",
+   "projected": null
+  },
+  "wisconsin/tyrol-basin": {
+   "reason": "Temporarily closed",
+   "projected": null
+  },
+  "washington/49-degrees-north": {
+   "reason": "Closed",
+   "projected": "Dec 30"
+  },
+  "washington/alpental": {
+   "reason": "Closed",
+   "projected": "Dec 26"
+  },
+  "ohio/alpine-valley": {
+   "reason": "Closed",
+   "projected": "Dec 30"
+  },
+  "wisconsin/alpine-valley-resort": {
+   "reason": "Closed",
+   "projected": "Dec 18"
+  },
+  "michigan/alpine-valley-ski-area": {
+   "reason": "Closed",
+   "projected": "Dec 26"
+  },
+  "oregon/anthony-lakes-mountain-resort": {
+   "reason": "Closed",
+   "projected": "Dec 12"
+  },
+  "north-carolina/appalachian-ski-mtn": {
+   "reason": "Closed",
+   "projected": "Dec 26"
+  },
+  "new-hampshire/attitash": {
+   "reason": "Closed",
+   "projected": "Dec 19"
+  },
+  "pennsylvania/bear-creek-mountain-resort": {
+   "reason": "Closed",
+   "projected": "Dec 18"
+  },
+  "utah/beaver-mountain": {
+   "reason": "Closed",
+   "projected": "Dec 14"
+  },
+  "north-carolina/ski-beech-mountain-resort": {
+   "reason": "Closed",
+   "projected": "Dec 18"
+  },
+  "massachusetts/berkshire-east": {
+   "reason": "Closed",
+   "projected": "Dec 18"
+  },
+  "pennsylvania/big-boulder": {
+   "reason": "Closed",
+   "projected": "Dec 19"
+  },
+  "maine/big-squaw-mountain-ski-resort": {
+   "reason": "Closed",
+   "projected": "Dec 26"
+  },
+  "michigan/big-powderhorn-mountain": {
+   "reason": "Closed",
+   "projected": "Dec 26"
+  },
+  "michigan/bittersweet-ski-area": {
+   "reason": "Closed",
+   "projected": "Dec 18"
+  },
+  "maine/black-mountain-of-maine": {
+   "reason": "Closed",
+   "projected": "Dec 26"
+  },
+  "montana/blacktail-mountain-ski-area": {
+   "reason": "Closed",
+   "projected": "Dec 12"
+  },
+  "massachusetts/blue-hills-ski-area": {
+   "reason": "Closed",
+   "projected": "Dec 19"
+  },
+  "pennsylvania/blue-knob": {
+   "reason": "Closed",
+   "projected": "Dec 18"
+  },
+  "pennsylvania/blue-mountain-ski-area": {
+   "reason": "Closed",
+   "projected": "Dec 18"
+  },
+  "washington/bluewood": {
+   "reason": "Closed",
+   "projected": "Dec 18"
+  },
+  "ohio/boston-mills": {
+   "reason": "Closed",
+   "projected": "Dec 26"
+  },
+  "massachusetts/bousquet-ski-area": {
+   "reason": "Closed",
+   "projected": "Dec 18"
+  },
+  "michigan/boyne-mountain-resort": {
+   "reason": "Closed",
+   "projected": "Dec 18"
+  },
+  "massachusetts/bradford-ski-area": {
+   "reason": "Closed",
+   "projected": "Dec 19"
+  },
+  "ohio/brandywine": {
+   "reason": "Closed",
+   "projected": "Dec 26"
+  },
+  "new-york/brantling-ski-slopes": {
+   "reason": "Closed",
+   "projected": "Dec 19"
+  },
+  "new-york/bristol-mountain": {
+   "reason": "Closed",
+   "projected": "Dec 26"
+  },
+  "vermont/bromley-mountain": {
+   "reason": "Closed",
+   "projected": "Dec 18"
+  },
+  "wisconsin/bruce-mound": {
+   "reason": "Closed",
+   "projected": "Dec 19"
+  },
+  "virginia/bryce-resort": {
+   "reason": "Closed",
+   "projected": "Dec 26"
+  },
+  "new-york/buffalo-ski-club-ski-area": {
+   "reason": "Closed",
+   "projected": "Dec 19"
+  },
+  "vermont/burke-mountain": {
+   "reason": "Closed",
+   "projected": "Dec 12"
+  },
+  "michigan/caberfae-peaks-ski-golf-resort": {
+   "reason": "Closed",
+   "projected": "Dec 19"
+  },
+  "maine/camden-snow-bowl": {
+   "reason": "Closed",
+   "projected": "Dec 19"
+  },
+  "pennsylvania/camelback-mountain-resort": {
+   "reason": "Closed",
+   "projected": "Dec 18"
+  },
+  "new-jersey/campgaw-mountain": {
+   "reason": "Closed",
+   "projected": "Dec 18"
+  },
+  "west-virginia/canaan-valley-resort": {
+   "reason": "Closed",
+   "projected": "Dec 26"
+  },
+  "michigan/cannonsburg": {
+   "reason": "Closed",
+   "projected": "Dec 26"
+  },
+  "new-york/catamount-ski-ride-area": {
+   "reason": "Closed",
+   "projected": "Dec 18"
+  },
+  "illinois/chestnut-mountain-resort": {
+   "reason": "Closed",
+   "projected": "Dec 26"
+  },
+  "wisconsin/christie-mountain": {
+   "reason": "Closed",
+   "projected": "Dec 19"
+  },
+  "wisconsin/christmas-mountain": {
+   "reason": "Closed",
+   "projected": "Dec 19"
+  },
+  "minnesota/coffee-mill-ski-snowboard-resort": {
+   "reason": "Closed",
+   "projected": "Dec 18"
+  },
+  "oregon/cooper-spur": {
+   "reason": "Closed",
+   "projected": "Dec 26"
+  },
+  "iowa/crescent-hill-at-hitchcock": {
+   "reason": "Closed",
+   "projected": "Dec 19"
+  },
+  "new-hampshire/crotched-mountain": {
+   "reason": "Closed",
+   "projected": "Dec 18"
+  },
+  "michigan/crystal-mountain": {
+   "reason": "Closed",
+   "projected": "Dec 26"
+  },
+  "new-hampshire/dartmouth-skiway": {
+   "reason": "Closed",
+   "projected": "Dec 18"
+  },
+  "wisconsin/devils-head": {
+   "reason": "Closed",
+   "projected": "Dec 18"
+  },
+  "new-york/dry-hill-ski-area": {
+   "reason": "Closed",
+   "projected": "Dec 19"
+  },
+  "utah/eagle-point": {
+   "reason": "Closed",
+   "projected": "Dec 17"
+  },
+  "alaska/eaglecrest-ski-area": {
+   "reason": "Closed",
+   "projected": "Dec 18"
+  },
+  "pennsylvania/elk-mountain-ski-resort": {
+   "reason": "Closed",
+   "projected": "Dec 18"
+  },
+  "nevada/elko-snobowl": {
+   "reason": "Closed",
+   "projected": "Dec 30"
+  },
+  "minnesota/elm-creek": {
+   "reason": "Closed",
+   "projected": "Dec 18"
+  },
+  "new-mexico/enchanted-forest-cross-countryski-area": {
+   "reason": "Closed",
+   "projected": "Dec 12"
+  },
+  "illinois/four-lakes": {
+   "reason": "Closed",
+   "projected": "Dec 18"
+  },
+  "wisconsin/grand-geneva": {
+   "reason": "Closed",
+   "projected": "Dec 18"
+  },
+  "new-york/greek-peak": {
+   "reason": "Closed",
+   "projected": "Dec 19"
+  },
+  "new-hampshire/gunstock": {
+   "reason": "Closed",
+   "projected": "Dec 18"
+  },
+  "north-carolina/wolf-ridge-ski-resort": {
+   "reason": "Closed",
+   "projected": "Dec 26"
+  },
+  "missouri/hidden-valley-ski-area": {
+   "reason": "Closed",
+   "projected": "Dec 31"
+  },
+  "alaska/hilltop-ski-area": {
+   "reason": "Closed",
+   "projected": "Dec 14"
+  },
+  "new-york/holiday-mountain": {
+   "reason": "Closed",
+   "projected": "Dec 19"
+  },
+  "new-york/holiday-valley": {
+   "reason": "Closed",
+   "projected": "Dec 19"
+  },
+  "new-york/holimont-ski-area": {
+   "reason": "Closed",
+   "projected": "Dec 19"
+  },
+  "oregon/hoodoo-ski-area": {
+   "reason": "Closed",
+   "projected": "Dec 18"
+  },
+  "new-york/hunt-hollow-ski-club": {
+   "reason": "Closed",
+   "projected": "Dec 19"
+  },
+  "new-york/hunter-mountain": {
+   "reason": "Closed",
+   "projected": "Dec 12"
+  },
+  "minnesota/hyland-ski-snowboard-area": {
+   "reason": "Closed",
+   "projected": "Dec 12"
+  },
+  "pennsylvania/jack-frost": {
+   "reason": "Closed",
+   "projected": "Dec 19"
+  },
+  "massachusetts/jiminy-peak": {
+   "reason": "Closed",
+   "projected": "Dec 19"
+  },
+  "california/june-mountain": {
+   "reason": "Closed",
+   "projected": "Dec 12"
+  },
+  "new-hampshire/king-pine": {
+   "reason": "Closed",
+   "projected": "Dec 17"
+  },
+  "new-york/kissing-bridge": {
+   "reason": "Closed",
+   "projected": "Dec 26"
+  },
+  "new-york/labrador-mt": {
+   "reason": "Closed",
+   "projected": "Dec 18"
+  },
+  "pennsylvania/liberty": {
+   "reason": "Closed",
+   "projected": "Dec 19"
+  },
+  "wisconsin/little-switzerland": {
+   "reason": "Closed",
+   "projected": "Dec 18"
+  },
+  "maine/lost-valley": {
+   "reason": "Closed",
+   "projected": "Dec 19"
+  },
+  "vermont/mad-river-glen": {
+   "reason": "Closed",
+   "projected": "Dec 18"
+  },
+  "ohio/mad-river-mountain": {
+   "reason": "Closed",
+   "projected": "Dec 26"
+  },
+  "vermont/magic-mountain": {
+   "reason": "Closed",
+   "projected": "Dec 18"
+  },
+  "idaho/magic-mountain-ski-area": {
+   "reason": "Closed",
+   "projected": "Dec 12"
+  },
+  "new-york/maple-ski-ridge": {
+   "reason": "Closed",
+   "projected": "Dec 19"
+  },
+  "michigan/marquette-mountain": {
+   "reason": "Closed",
+   "projected": "Dec 19"
+  },
+  "virginia/massanutten": {
+   "reason": "Closed",
+   "projected": "Dec 19"
+  },
+  "montana/maverick-mountain": {
+   "reason": "Closed",
+   "projected": "Dec 12"
+  },
+  "new-york/mccauley-mountain-ski-center": {
+   "reason": "Closed",
+   "projected": "Dec 18"
+  },
+  "wyoming/meadowlark-ski-lodge": {
+   "reason": "Closed",
+   "projected": "Dec 27"
+  },
+  "connecticut/mohawk-mountain": {
+   "reason": "Closed",
+   "projected": "Dec 18"
+  },
+  "michigan/mont-ripley": {
+   "reason": "Closed",
+   "projected": "Dec 26"
+  },
+  "pennsylvania/montage-mountain": {
+   "reason": "Closed",
+   "projected": "Dec 18"
+  },
+  "michigan/mount-bohemia": {
+   "reason": "Closed",
+   "projected": "Dec 18"
+  },
+  "michigan/mount-holly": {
+   "reason": "Closed",
+   "projected": "Dec 18"
+  },
+  "minnesota/mount-kato-ski-area": {
+   "reason": "Closed",
+   "projected": "Dec 18"
+  },
+  "wisconsin/mount-la-crosse": {
+   "reason": "Closed",
+   "projected": "Dec 18"
+  },
+  "new-york/mount-peter-ski-area": {
+   "reason": "Closed",
+   "projected": "Dec 18"
+  },
+  "pennsylvania/mount-pleasant-of-edinboro": {
+   "reason": "Closed",
+   "projected": "Dec 18"
+  },
+  "vermont/mount-snow": {
+   "reason": "Closed",
+   "projected": "Dec 12"
+  },
+  "connecticut/mount-southington-ski-area": {
+   "reason": "Closed",
+   "projected": "Dec 19"
+  },
+  "new-hampshire/mount-sunapee": {
+   "reason": "Closed",
+   "projected": "Dec 12"
+  },
+  "maine/mt-abram-ski-resort": {
+   "reason": "Closed",
+   "projected": "Dec 19"
+  },
+  "maine/mt-jefferson": {
+   "reason": "Closed",
+   "projected": "Dec 26"
+  },
+  "massachusetts/nashoba-valley": {
+   "reason": "Closed",
+   "projected": "Dec 19"
+  },
+  "maine/new-hermon-mountain": {
+   "reason": "Closed",
+   "projected": "Dec 18"
+  },
+  "massachusetts/otis-ridge-ski-area": {
+   "reason": "Closed",
+   "projected": "Dec 18"
+  },
+  "new-hampshire/pats-peak": {
+   "reason": "Closed",
+   "projected": "Dec 19"
+  },
+  "new-york/peekn-peak": {
+   "reason": "Closed",
+   "projected": "Dec 19"
+  },
+  "maine/pleasant-mountain": {
+   "reason": "Closed",
+   "projected": "Dec 18"
+  },
+  "connecticut/powder-ridge-park": {
+   "reason": "Closed",
+   "projected": "Dec 19"
+  },
+  "vermont/suicide-six": {
+   "reason": "Closed",
+   "projected": "Dec 19"
+  },
+  "massachusetts/ski-butternut": {
+   "reason": "Closed",
+   "projected": "Dec 19"
+  },
+  "connecticut/ski-sundown": {
+   "reason": "Closed",
+   "projected": "Dec 26"
+  },
+  "massachusetts/ski-ward": {
+   "reason": "Closed",
+   "projected": "Dec 19"
+  },
+  "new-hampshire/tenney-mountain": {
+   "reason": "Closed",
+   "projected": "Dec 18"
+  },
+  "massachusetts/wachusett-mountain-ski-area": {
+   "reason": "Closed",
+   "projected": "Dec 18"
+  },
+  "new-hampshire/whaleback-mountain": {
+   "reason": "Closed",
+   "projected": "Dec 26"
+  },
+  "rhode-island/yawgoo-valley": {
+   "reason": "Closed",
+   "projected": "Dec 26"
+  },
+  "new-york/oak-mountain": {
+   "reason": "Closed",
+   "projected": "Dec 26"
+  },
+  "new-york/plattekill-mountain": {
+   "reason": "Closed",
+   "projected": "Dec 19"
+  },
+  "new-york/royal-mountain-ski-area": {
+   "reason": "Closed",
+   "projected": "Dec 19"
+  },
+  "new-york/snow-ridge": {
+   "reason": "Closed",
+   "projected": "Dec 18"
+  },
+  "new-york/song-mountain": {
+   "reason": "Closed",
+   "projected": "Dec 19"
+  },
+  "new-york/swain": {
+   "reason": "Closed",
+   "projected": "Dec 19"
+  },
+  "new-york/thunder-ridge": {
+   "reason": "Closed",
+   "projected": "Dec 26"
+  },
+  "new-york/titus-mountain": {
+   "reason": "Closed",
+   "projected": "Dec 18"
+  },
+  "new-york/west-mountain": {
+   "reason": "Closed",
+   "projected": "Dec 12"
+  },
+  "new-york/willard-mountain": {
+   "reason": "Closed",
+   "projected": "Dec 16"
+  },
+  "new-york/windham-mountain": {
+   "reason": "Closed",
+   "projected": "Dec 19"
+  },
+  "new-york/woods-valley-ski-area": {
+   "reason": "Closed",
+   "projected": "Dec 12"
+  },
+  "colorado/echo-mountain": {
+   "reason": "Closed",
+   "projected": "Dec 18"
+  },
+  "colorado/silverton-mountain": {
+   "reason": "Closed",
+   "projected": "Dec 31"
+  },
+  "colorado/sunlight-mountain-resort": {
+   "reason": "Closed",
+   "projected": "Dec 18"
+  },
+  "oregon/mount-ashland": {
+   "reason": "Closed",
+   "projected": "Dec 18"
+  },
+  "oregon/mt-bachelor": {
+   "reason": "Closed",
+   "projected": "Dec 12"
+  },
+  "washington/mt-baker": {
+   "reason": "Closed",
+   "projected": "Dec 18"
+  },
+  "oregon/mt-hood-meadows": {
+   "reason": "Closed",
+   "projected": "Dec 12"
+  },
+  "oregon/mt-hood-ski-bowl": {
+   "reason": "Closed",
+   "projected": "Dec 18"
+  },
+  "california/mount-shasta-board-ski-park": {
+   "reason": "Closed",
+   "projected": "Dec 18"
+  },
+  "washington/mt-spokane-ski-and-snowboard-park": {
+   "reason": "Closed",
+   "projected": "Dec 18"
+  },
+  "washington/stevens-pass-resort": {
+   "reason": "Closed",
+   "projected": "Dec 13"
+  },
+  "washington/the-summit-at-snoqualmie": {
+   "reason": "Closed",
+   "projected": "Dec 26"
+  },
+  "oregon/timberline-lodge": {
+   "reason": "Closed",
+   "projected": "Dec 18"
+  },
+  "washington/white-pass": {
+   "reason": "Closed",
+   "projected": "Dec 18"
+  },
+  "oregon/willamette-pass": {
+   "reason": "Closed",
+   "projected": "Dec 18"
+  },
+  "california/badger-pass": {
+   "reason": "Closed",
+   "projected": "Dec 26"
+  },
+  "michigan/mount-brighton": {
+   "reason": "Closed",
+   "projected": "Dec 18"
+  },
+  "michigan/mount-holiday-ski-area": {
+   "reason": "Closed",
+   "projected": "Dec 19"
+  },
+  "michigan/mulligans-hollow-ski-bowl": {
+   "reason": "Closed",
+   "projected": "Dec 18"
+  },
+  "wisconsin/nordic-mountain": {
+   "reason": "Closed",
+   "projected": "Dec 18"
+  },
+  "michigan/norway-mountain": {
+   "reason": "Closed",
+   "projected": "Dec 18"
+  },
+  "michigan/nubs-nob-ski-area": {
+   "reason": "Closed",
+   "projected": "Dec 18"
+  },
+  "indiana/paoli-peaks": {
+   "reason": "Closed",
+   "projected": "Jan 02"
+  },
+  "indiana/perfect-north-slopes": {
+   "reason": "Closed",
+   "projected": "Dec 18"
+  },
+  "michigan/pine-knob-ski-resort": {
+   "reason": "Closed",
+   "projected": "Dec 18"
+  },
+  "michigan/pine-mountain": {
+   "reason": "Closed",
+   "projected": "Dec 19"
+  },
+  "michigan/porkies": {
+   "reason": "Closed",
+   "projected": "Dec 26"
+  },
+  "pennsylvania/roundtop-mountain-resort": {
+   "reason": "Closed",
+   "projected": "Dec 19"
+  },
+  "michigan/shanty-creek": {
+   "reason": "Closed",
+   "projected": "Dec 18"
+  },
+  "illinois/ski-snowstar-winter-sports-park": {
+   "reason": "Closed",
+   "projected": "Dec 11"
+  },
+  "missouri/snow-creek": {
+   "reason": "Closed",
+   "projected": "Dec 31"
+  },
+  "michigan/snow-snake-mountain-ski-area": {
+   "reason": "Closed",
+   "projected": "Dec 18"
+  },
+  "ohio/snow-trails": {
+   "reason": "Closed",
+   "projected": "Dec 19"
+  },
+  "iowa/sundown-mountain": {
+   "reason": "Closed",
+   "projected": "Dec 18"
+  },
+  "michigan/swiss-valley": {
+   "reason": "Closed",
+   "projected": "Dec 26"
+  },
+  "south-dakota/terry-peak-ski-area": {
+   "reason": "Closed",
+   "projected": "Dec 18"
+  },
+  "michigan/boyne-highlands": {
+   "reason": "Closed",
+   "projected": "Dec 18"
+  },
+  "michigan/the-homestead": {
+   "reason": "Closed",
+   "projected": "Dec 26"
+  },
+  "michigan/timber-ridge": {
+   "reason": "Closed",
+   "projected": "Dec 26"
+  },
+  "michigan/treetops-resort": {
+   "reason": "Closed",
+   "projected": "Dec 26"
+  },
+  "illinois/villa-olivia": {
+   "reason": "Closed",
+   "projected": "Dec 18"
+  },
+  "wisconsin/whitecap-mountain": {
+   "reason": "Closed",
+   "projected": "Dec 19"
+  },
+  "wisconsin/wilmot-mountain": {
+   "reason": "Closed",
+   "projected": "Dec 19"
+  },
+  "pennsylvania/hidden-valley-resort": {
+   "reason": "Closed",
+   "projected": "Dec 19"
+  },
+  "new-jersey/mountain-creek-resort": {
+   "reason": "Closed",
+   "projected": "Dec 19"
+  },
+  "pennsylvania/seven-springs": {
+   "reason": "Closed",
+   "projected": "Dec 18"
+  },
+  "pennsylvania/shawnee-mountain-ski-area": {
+   "reason": "Closed",
+   "projected": "Dec 18"
+  },
+  "pennsylvania/big-bear": {
+   "reason": "Closed",
+   "projected": "Dec 19"
+  },
+  "pennsylvania/ski-sawmill": {
+   "reason": "Closed",
+   "projected": "Dec 18"
+  },
+  "west-virginia/snowshoe-mountain-resort": {
+   "reason": "Closed",
+   "projected": "Dec 13"
+  },
+  "pennsylvania/spring-mountain-ski-area": {
+   "reason": "Closed",
+   "projected": "Dec 18"
+  },
+  "virginia/the-homestead-ski-area": {
+   "reason": "Closed",
+   "projected": "Dec 23"
+  },
+  "west-virginia/timberline-four-seasons": {
+   "reason": "Closed",
+   "projected": "Dec 26"
+  },
+  "pennsylvania/tussey-mountain": {
+   "reason": "Closed",
+   "projected": "Dec 18"
+  },
+  "pennsylvania/whitetail-resort": {
+   "reason": "Closed",
+   "projected": "Dec 18"
+  },
+  "virginia/wintergreen-resort": {
+   "reason": "Closed",
+   "projected": "Dec 22"
+  },
+  "west-virginia/winterplace-ski-resort": {
+   "reason": "Closed",
+   "projected": "Dec 26"
+  },
+  "maryland/wisp": {
+   "reason": "Closed",
+   "projected": "Dec 19"
+  },
+  "ontario/antoine-mountain": {
+   "reason": "Closed",
+   "projected": "Dec 27"
+  },
+  "british-columbia/apex-mountain": {
+   "reason": "Closed",
+   "projected": "Dec 16"
+  },
+  "ontario/blue-mountain": {
+   "reason": "Closed",
+   "projected": "Dec 18"
+  },
+  "ontario/calabogie-peaks": {
+   "reason": "Closed",
+   "projected": "Dec 18"
+  },
+  "quebec/camp-fortune": {
+   "reason": "Closed",
+   "projected": "Dec 18"
+  },
+  "british-columbia/cypress-mountain": {
+   "reason": "Closed",
+   "projected": "Dec 18"
+  },
+  "british-columbia/fernie-alpine": {
+   "reason": "Closed",
+   "projected": "Dec 14"
+  },
+  "ontario/glen-eden": {
+   "reason": "Closed",
+   "projected": "Dec 18"
+  },
+  "british-columbia/grouse-mountain": {
+   "reason": "Closed",
+   "projected": "Dec 18"
+  },
+  "ontario/hidden-valley": {
+   "reason": "Closed",
+   "projected": "Dec 18"
+  },
+  "ontario/horseshoe-resort": {
+   "reason": "Closed",
+   "projected": "Dec 18"
+  },
+  "british-columbia/kicking-horse": {
+   "reason": "Closed",
+   "projected": "Dec 18"
+  },
+  "british-columbia/kimberley": {
+   "reason": "Closed",
+   "projected": "Dec 18"
+  },
+  "ontario/loch-lomond": {
+   "reason": "Closed",
+   "projected": "Dec 12"
+  },
+  "british-columbia/manning-park-resort": {
+   "reason": "Closed",
+   "projected": "Dec 19"
+  },
+  "quebec/massif-du-sud": {
+   "reason": "Closed",
+   "projected": "Dec 19"
+  },
+  "quebec/mont-cascades": {
+   "reason": "Closed",
+   "projected": "Dec 18"
+  },
+  "quebec/mont-sainte-anne": {
+   "reason": "Closed",
+   "projected": "Dec 17"
+  },
+  "quebec/mont-ste-marie": {
+   "reason": "Closed",
+   "projected": "Dec 18"
+  },
+  "quebec/mont-sutton": {
+   "reason": "Closed",
+   "projected": "Dec 19"
+  },
+  "british-columbia/mount-timothy-recreation-resort": {
+   "reason": "Closed",
+   "projected": "Dec 19"
+  },
+  "ontario/mt-pakenham": {
+   "reason": "Closed",
+   "projected": "Dec 13"
+  },
+  "british-columbia/mount-seymour": {
+   "reason": "Closed",
+   "projected": "Dec 19"
+  },
+  "ontario/mt-st-louis-moonstone": {
+   "reason": "Closed",
+   "projected": "Dec 18"
+  },
+  "quebec/owls-head": {
+   "reason": "Closed",
+   "projected": "Dec 12"
+  },
+  "british-columbia/powder-king": {
+   "reason": "Closed",
+   "projected": "Dec 12"
+  },
+  "british-columbia/red-resort": {
+   "reason": "Closed",
+   "projected": "Dec 14"
+  },
+  "british-columbia/hemlock-valley-resort": {
+   "reason": "Closed",
+   "projected": "Dec 18"
+  },
+  "quebec/stoneham": {
+   "reason": "Closed",
+   "projected": "Dec 18"
+  },
+  "quebec/vorlage": {
+   "reason": "Closed",
+   "projected": "Dec 18"
+  },
+  "alberta/winsport": {
+   "reason": "Closed",
+   "projected": "Dec 18"
+  },
+  "north-carolina/sapphire-valley": {
+   "reason": "Closed",
+   "projected": "Dec 12"
+  }
+ }
+}
