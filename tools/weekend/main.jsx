@@ -1,0 +1,708 @@
+import React,{useState,useEffect,useRef,useMemo} from 'react';
+import {createRoot} from 'react-dom/client';
+import L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
+import {
+  MountainSnow, Mountain, Bike, Backpack, Footprints, CircleHelp, Music2, CableCar, LocateFixed, MapPin,
+  CloudSun, CloudMoon, Cloud, CloudFog, Moon, CloudRain, CloudSnow, CloudLightning, Sun,
+  Map as MapIcon, ArrowUpRight, CalendarDays, Route, Bookmark, ChevronDown, Navigation,
+  Wind, Droplets, X, ArrowRight, Maximize2, ArrowDown, ArrowUp, Snowflake, Clock3, House, BrickWall, Landmark, Dices
+} from 'lucide-react';
+import {example,activities,checked} from './lib/places.mjs';
+import {weekends,pretty,rank,picks,activityRate,trailMileCap,climbTypes,climbLabels,selectedClimbs,outdoorOptions,duration,preferences,allowedDates,isoDay} from './lib/planner.mjs';
+import {isSki} from './lib/snow.mjs';
+import {indoor,emptyTaste,readInterests,matchActivity,rankInside} from './lib/inside.mjs';
+import {useMountainConditions} from './lib/mountain-directory.jsx';
+import {passLabel,passMatches,passSites,statusDate,closureLabel} from './lib/resorts.mjs';
+import {SkiBoard} from './lib/ski-board.jsx';
+import {shortDate,DatePicker,SnowControls,SkiPassMenu,SportMenu,Interests,stamp} from './lib/controls.jsx';
+import {geocode,locate,plan,openResorts,weatherLimited} from './lib/services.mjs';
+
+const icons={downhill:CableCar,touring:MountainSnow,bike:Bike,pack:Footprints,climb:Mountain,music:Music2,gym:BrickWall,museum:Landmark,games:Dices};
+const notes={
+  downhill:'Check lift status, snow cover and open terrain with the resort.',
+  touring:'Check snow cover and the local avalanche forecast. This score says nothing about avalanche danger.',
+  bike:'Check trail closures and ground conditions before riding.',
+  pack:'Check trail access and summit conditions. The forecast is for the starting point.',
+  climb:'Check access, closures and whether the rock is dry.',
+  gym:'Check holiday hours and belay requirements with the gym.',
+  museum:'Check for holiday changes and last admission before you leave.',
+  games:'Public hours only. Confirm holiday hours and room availability separately.',
+  music:'Check the venue for current times and ticket availability.'
+};
+const weatherIcons={'Partly cloudy':CloudSun,Clear:Sun,Overcast:Cloud,Fog:CloudFog,Rain:CloudRain,
+  Snow:CloudSnow,'Wintry mix':CloudSnow,'Freezing rain':CloudRain,Thunderstorms:CloudLightning};
+const distance=p=>(p.estimate?'≈ ':'')+(p.mi<1?'<1':Math.round(p.mi))+' mi';
+function Weather({day,night,size=15}){
+  const Icon=night&&day.condition==='Clear'?Moon:night&&day.condition==='Partly cloudy'?CloudMoon:weatherIcons[day.condition];
+  return <Icon size={size} aria-hidden/>;
+}
+function Link({href,children,...rest}){
+  return <a href={href} target="_blank" rel="noopener noreferrer" {...rest}>{children}</a>;
+}
+
+function AreaMap({origin,places,selected,onSelect}){
+  const element=useRef(null),mapRef=useRef(null),choose=useRef(onSelect);
+  choose.current=onSelect;
+  const [offline,setOffline]=useState(false);
+  useEffect(()=>{
+    const map=L.map(element.current,{scrollWheelZoom:false,zoomControl:false,attributionControl:false,zoomSnap:0.5});
+    mapRef.current=map;
+    L.control.zoom({position:'topleft'}).addTo(map);
+    L.control.attribution({prefix:false}).addTo(map);
+    const tiles=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{
+      maxZoom:19,referrerPolicy:'strict-origin-when-cross-origin',
+      attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+    });
+    let loaded=false;
+    tiles.on('tileload',()=>{loaded=true;setOffline(false)});
+    tiles.on('load',()=>{if(!loaded)setOffline(true)});
+    tiles.addTo(map);
+    const resize=new ResizeObserver(()=>map.invalidateSize({animate:false,pan:false}));
+    resize.observe(element.current);
+    return ()=>{resize.disconnect();map.remove()};
+  },[]);
+  useEffect(()=>{
+    const map=mapRef.current;
+    map.fitBounds([origin,...places].map(p=>[p.lat,p.lon]),{padding:[35,28],maxZoom:12,animate:false});
+  },[origin,places]);
+  useEffect(()=>{
+    const map=mapRef.current;
+    const layer=L.layerGroup().addTo(map);
+    const home=L.marker([origin.lat,origin.lon],{
+      title:origin.label,alt:'Starting point',zIndexOffset:400,keyboard:false,
+      icon:L.divIcon({className:'origin-marker',iconSize:[15,15]})
+    }).bindTooltip(document.createTextNode(origin.label)).addTo(map);
+    const project=p=>map.latLngToLayerPoint([p.lat,p.lon]);
+    // Collapse dense areas at low zoom. Keep the active row visible, even
+    // in the middle of a group. At street scale, separate shared venues.
+    function draw(){
+      layer.clearLayers();
+      const used=[project(origin)],groups=[];
+      for(const [i,p] of places.entries()){
+        const point=project(p);
+        const group=places.length>8&&map.getZoom()<13&&p.id!==selected&&
+          groups.find(g=>g.places[0].id!==selected&&g.point.distanceTo(point)<38);
+        if(group){
+          group.places.push(p);
+          group.point=group.point.add(point.subtract(group.point).divideBy(group.places.length));
+        }else groups.push({places:[p],point,i});
+      }
+      for(const g of groups){
+        const p=g.places[0],active=p.id===selected,many=g.places.length>1;
+        const pt=g.point;
+        let offset=pt;
+        for(let i=0;i<24&&used.some(x=>x.distanceTo(offset)<28);i++){
+          const radius=29*(1+Math.floor(i/8));
+          const angle=(i%8)*Math.PI/4;
+          offset=pt.add([Math.cos(angle)*radius,Math.sin(angle)*radius]);
+        }
+        used.push(offset);
+        const anchor=map.layerPointToLatLng(offset);
+        if(offset!==pt){
+          const actual=map.layerPointToLatLng(pt);
+          L.polyline([actual,anchor],{interactive:false,color:'#232421',opacity:.75,weight:1}).addTo(layer);
+          L.circleMarker(actual,{interactive:false,radius:2,color:'#232421',weight:0,fillOpacity:1}).addTo(layer);
+        }
+        const title=many?'Zoom in to '+g.places.length+' places':p.name+(p.lowSnow?', low snow':p.closed?', '+closureLabel(p):'');
+        const icon=L.divIcon({className:'number-marker'+(many?' group':active?' active':'')+(p.closed||p.lowSnow?' closed':''),
+          html:many?'+'+g.places.length:String(p.rowNumber??g.i+1),iconSize:many?[30,30]:[25,25]});
+        const pin=L.marker(anchor,{icon,title,alt:title,zIndexOffset:active?800:0}).addTo(layer);
+        pin.bindTooltip(document.createTextNode(title),{direction:'top',offset:[0,-12]});
+        const open=()=>{
+          if(many)map.fitBounds(g.places.map(q=>[q.lat,q.lon]),{padding:[45,40],maxZoom:14,animate:false});
+          else choose.current(p.id);
+        };
+        pin.on('click',open);
+        pin.on('keydown',e=>{if(e.originalEvent.key==='Enter')open()});
+        pin.getElement().setAttribute('aria-label',title);
+        if(!many)pin.getElement().setAttribute('aria-pressed',String(active));
+      }
+    }
+    draw();
+    const active=places.find(p=>p.id===selected);
+    if(active)map.panInside([active.lat,active.lon],{padding:[32,32],animate:false});
+    map.on('zoomend',draw);
+    return ()=>{map.off('zoomend',draw);map.removeLayer(layer);map.removeLayer(home)};
+  },[origin,places,selected]);
+  function reset(){
+    mapRef.current.fitBounds([origin,...places].map(p=>[p.lat,p.lon]),{padding:[35,28],maxZoom:12,animate:false});
+  }
+  return <div className="map-frame">
+    <div className="map" ref={element} role="region" aria-label="Destination map"/>
+    <button className="fit" onClick={reset} title="Fit all places on the map" aria-label="Fit all places on the map"><Maximize2 size={15}/></button>
+    {offline&&<span className="offline">Map tiles unavailable</span>}
+  </div>;
+}
+
+function Save({place,saved,onSave}){
+  return <button type="button" className="save" aria-label={(saved?'Remove bookmark for ':'Bookmark ')+place.name} aria-pressed={saved}
+    title={saved?'Remove bookmark':'Save place'} onClick={()=>onSave(place.id)}>
+    <Bookmark size={16} fill={saved?'currentColor':'none'}/>
+  </button>;
+}
+function weatherColors({tempBand,wetness,label}){
+  return label==='Storm'?'wx-Storm':'wx-'+tempBand+' wx-'+wetness;
+}
+function WeatherCell({day,date,snow}){
+  const colors=day?weatherColors(day):'';
+  const context=snow?.forecast?'Snow by 9 am local':'Snow in the last 48 hours';
+  const title=day?[day.why,day.condition,day.chance+'% precipitation',day.wind+' mph wind'].join(' · '):'Forecast unavailable';
+  return <span className={'weather-cell '+colors} title={title+(snow?' · '+context+' '+inches(snow.amount):'')}>
+    <small>{shortDate(date)}</small>
+    {day?<span className="weather-chip"><span><Weather day={day} size={18}/><b>{day.temp}°</b></span>
+      <em>{day.label}</em></span>:<span className="empty-score">—</span>}
+    {snow&&<span className="daily-snow" title={context}>{snow.cover?.low?'Low snow':snow.cover?.thin?'Thin base':<><Snowflake size={12}/>{inches(snow.amount)}</>}</span>}
+  </span>;
+}
+function WeatherKey(){
+  const temperatures=['Cold','Cool','Good','Warm','Hot'];
+  return <div className="weather-guide">
+    <table className="weather-key" aria-label="Weather colors by temperature and rain">
+      <thead><tr><td/>{temperatures.map(t=><th key={t} scope="col">{t}</th>)}</tr></thead>
+      <tbody>{['Dry','Damp','Wet'].map(wetness=><tr key={wetness}>
+        <th scope="row">{wetness}</th>
+        {temperatures.map(tempBand=><td key={tempBand} className={weatherColors({tempBand,wetness})}/>)}
+      </tr>)}</tbody>
+    </table>
+    <div className="weather-symbols">
+      <span className="wx-Storm"><CloudLightning size={16}/>Thunderstorms</span>
+      <span><CloudSnow size={17}/>Snow</span>
+    </div>
+  </div>;
+}
+const inches=n=>Number.isFinite(n)?n+'″':'—';
+function Snowfall({p}){
+  const {season,recent,official,page,focus}=p.snow;
+  const prediction=focus.forecast;
+  const day=shortDate(focus.date);
+  return <section className="snowfall">
+    <div className="snow-title"><strong><Snowflake size={15}/> Snowfall</strong>
+      {(page||p.statusUrl)&&<Link href={page||p.statusUrl}>Mountain report <ArrowUpRight size={13}/></Link>}
+    </div>
+    <div className="snow-metrics">{[prediction?[focus,'amount','By '+day+' · 9 am']:[recent,48,'Last 48 hours'],[season,'season','Season to date']].map(([source,key,label])=>{
+      const model=source!==official;
+      const valid=Number.isFinite(source?.[key]);
+      return <div key={key}><div>{label} <b>{valid&&model?'≈ ':''}{inches(source?.[key])}</b></div>
+        <small>{!valid?'No reading':key==='amount'?source.hours+'h forecast · local time':(model?(key==='season'?'Model since Oct 1':'Model estimate'):'Resort report')+' · '+stamp(source.asOf,false)}</small></div>;
+    })}</div>
+    {!prediction&&recent?.asOf&&<p className="note">As of {stamp(recent.asOf)}{recent!==official&&Number.isFinite(recent.elevation)?' at '+Math.round(recent.elevation*3.28084).toLocaleString('en-US')+' ft':''}</p>}
+  </section>;
+}
+const campLabel='Backcountry tent camping available in this area';
+const routeUnit=p=>p.climbTypes?.length===1?(p.climbTypes[0]==='boulder'?'boulder problems':'top-rope routes'):'routes';
+function terrainText(p) {
+  if(p.kind==='climb'){
+    if(selectedClimbs(p)==null){
+      const total=p.routes?.count;
+      return total?(p.routes.approx?'≈ ':'')+total.toLocaleString('en-US')+' total · Styles unknown':'Style counts unknown';
+    }
+    const {topRope,boulder,scope}=p.routes;
+    const labels={topRope:topRope.toLocaleString('en-US')+' top rope',
+      boulder:boulder.toLocaleString('en-US')+(boulder===1?' boulder':' boulders')};
+    return [...(p.climbTypes??climbTypes).map(k=>labels[k]),scope].filter(Boolean).join(' · ');
+  }
+  const t=p.trails;
+  if(!t)return '';
+  const amount=t.mapped&&t.miles>=10?Math.round(t.miles):t.miles;
+  const label=(t.mapped||t.qual==='~'?'≈ ':'')+amount+(t.qual==='+'?'+':'')+' mi';
+  return label+' '+(t.scope||'of trails');
+}
+
+function TrailDetails({place:p}){
+  const rate=activityRate(p);
+  const terrain=terrainText(p);
+  const guide=p.trails?.mapped?'https://www.openstreetmap.org/#map=13/'+p.lat+'/'+p.lon:p.routes?.source||p.trails?.source||p.url;
+  const approx=p.estimate||p.routes?.approx||p.trails?.mapped||p.trails?.qual==='~';
+  const unit=p.kind==='downhill'?'open runs':p.kind==='climb'?routeUnit(p):'trail mi';
+  const pace=rate?.perHour!=null?(approx?'≈ ':'')+rate.perHour.toLocaleString('en-US',{maximumFractionDigits:1})+
+    (!rate.capped&&p.trails?.qual==='+'?'+':'')+' '+unit+' per drive hour':'';
+  if(!terrain&&!p.camp&&!p.noBackpacking&&!pace)return null;
+  return <div className="trail-details">
+    {terrain&&<Link href={guide}>{terrain}<ArrowUpRight size={13}/></Link>}
+    {rate?.capped?<div>Score uses {trailMileCap} mi{pace&&' · '+pace}</div>:pace&&<span>{terrain?' · ':''}{pace}</span>}
+    {p.kind==='climb'&&selectedClimbs(p)==null&&p.routes&&<div>Includes all climbing styles. No routes-per-hour adjustment.</div>}
+    {p.noBackpacking&&<div className="camp-rule"><Link href={p.noBackpacking.source}>No backpacking<ArrowUpRight size={13}/></Link> · {p.noBackpacking.note}</div>}
+    {p.camp&&<div className="camp-details"><Backpack size={16} aria-hidden="true"/><div>
+      <Link href={p.camp.source}>Backcountry tent camping<ArrowUpRight size={13}/></Link>
+      <div>{p.camp.note}</div>
+    </div></div>}
+  </div>;
+}
+
+function hoursSummary(schedule){
+  const weekdays=schedule.map(({date})=>pretty(date,{weekday:'short'}));
+  const repeat=new Set(weekdays).size!==weekdays.length;
+  const groups=new Map();
+  schedule.forEach(({date,hours,uncertain},i)=>{
+    const label=uncertain?'Check holiday hours':hours;
+    if(!groups.has(label))groups.set(label,[]);
+    groups.get(label).push(repeat?shortDate(date):weekdays[i]);
+  });
+  return [...groups].map(([hours,days])=>{
+    const label=days.length===schedule.length&&days.length>2?'All '+days.length+' days':days.join(', ');
+    return {label,hours:hours||'closed'};
+  });
+}
+function VenueHours({place:p}){
+  return <section className="venue-hours" aria-label="Opening hours">
+    <div><h3><Clock3 size={15}/>Public hours</h3>
+      {p.hoursUrl&&<Link href={p.hoursUrl}>Check hours <ArrowUpRight size={13}/></Link>}
+    </div>
+    <dl>{p.schedule.map(({date,hours,uncertain})=><div key={date} className={hours?'':'day-closed'}>
+      <dt><time dateTime={date}>{pretty(date,{weekday:'long',month:'short',day:'numeric'})}</time></dt>
+      <dd>{uncertain?'Usually '+hours+' · Check holiday hours':hours||'Closed'}</dd>
+    </div>)}</dl>
+    {(p.room||p.visitNote)&&<p>{p.room||p.visitNote}</p>}
+  </section>;
+}
+
+function Row({place:p,n,dates,active,onSelect,saved,onSave}){
+  const Icon=icons[p.kind],inside=indoor(p);
+  const terrain=terrainText(p);
+  const hours=p.schedule?hoursSummary(p.schedule):[];
+  const snowSummary=p.snow?', '+dates.map(date=>{
+    const snow=p.snow.byDate[date];
+    return shortDate(date)+' '+(Number.isFinite(snow.amount)?snow.amount+' inches of snow '+(snow.forecast?'by 9 am':'in the last 48 hours'):'snow data unavailable');
+  }).join(', '):'';
+  const spoken=inside?(p.match==null?'':', match '+p.match+' percent'):p.days.map((d,i)=>d?', '+shortDate(dates[i])+', '+d.label+', '+d.temp+' degrees Fahrenheit, '+d.why:'').join('');
+  return <div className={'result'+(active?' active':'')+(p.closed?' closed':p.lowSnow?' low-snow':'')}>
+    <button className="entry" onClick={()=>onSelect(p.id)} aria-pressed={active}
+      aria-label={p.name+', '+p.town+', '+activities[p.kind]+', '+distance(p)+(terrain?', '+terrain:'')+(p.camp?', '+campLabel:'')+(hours.length?', '+hours.map(h=>h.label+' '+h.hours).join(', '):'')+(p.lowSnow?', low snow':p.closed?', '+closureLabel(p):spoken+snowSummary)}>
+      <span className="index">{n}</span>
+      <span className="title-cell">
+        <strong>{p.name}{p.camp&&<span className="camp-icon" title={campLabel}><Backpack size={15} aria-hidden="true"/></span>}</strong>
+        {p.schedule?<span className="subtitle venue-subtitle"><Icon size={14}/><span>{activities[p.kind]} · </span>{p.town}</span>:
+          <span className="subtitle"><Icon size={14}/>{p.date?(p.soldOut?'Sold out · ':'')+pretty(p.date,{weekday:'short',month:'short',day:'numeric'})+' · '+p.time:activities[p.kind]} <span className="town">· {p.town}</span></span>}
+        {terrain&&<span className="trail-length">{terrain}</span>}
+        {p.accessNote&&<span className="pass-name">{p.accessNote}</span>}
+        {p.kind==='downhill'&&<span className="pass-name">{passLabel(p)}{p.closed?
+          (p.closure.projected?' · Est. opening '+p.closure.projected:''):' · '+p.openRuns+'/'+p.totalRuns+' trails open'}</span>}
+        {p.snow&&<span className="season-total">Season snow <b>{Number.isFinite(p.snow.season?.season)&&p.snow.season!==p.snow.official?'≈ ':''}{inches(p.snow.season?.season)}</b></span>}
+        {inside&&<span className={p.schedule?'venue-tags':'row-snow'}>{[p.venue,...p.styles].filter(Boolean).join(' · ')}</span>}
+        {!!hours.length&&<span className="row-hours"><Clock3 size={13} aria-hidden/>
+          <span>{hours.map(group=><span key={group.label}>{group.label} <span className="hours-range">{group.hours}</span></span>)}</span>
+        </span>}
+      </span>
+      <span className="drive">{distance(p)}<small>{duration(p.minutes)}</small></span>
+      {p.lowSnow?<span className="closed-status">Low snow</span>:p.closed?<span className="closed-status">{p.closure.reason}</span>:inside?<span className="match">{p.match==null?'—':p.match+'%'}</span>:
+        <span className="day-strip">{p.days.map((d,i)=><WeatherCell key={i} day={d} date={dates[i]} snow={p.snow?.byDate[dates[i]]}/>)}</span>}
+    </button>
+    <Save place={p} onSave={onSave} saved={saved}/>
+  </div>;
+}
+
+function Details({place,number,dates,origin,onSave,saved,focus}){
+  const loaded=useMountainConditions(origin,dates,place.closed&&place.kind==='downhill'?place:null);
+  const p=loaded?{...loaded,snow:{...loaded.snow,focus:loaded.snow.byDate[focus]}}:place;
+  const Icon=icons[p.kind];
+  const destination=indoor(p)?(p.venue||p.name)+', '+p.town:p.lat+','+p.lon;
+  const url='https://www.google.com/maps/dir/?'+new URLSearchParams({api:1,origin:origin.lat+','+origin.lon,destination,travelmode:'driving'});
+  return <div className="details">
+    <div className={p.closed?"detail-title closed":"detail-title"}><span className="index">{number}</span><h2>{p.name}</h2><Save place={p} onSave={onSave} saved={saved}/></div>
+    <div className="detail-sub"><Icon size={15}/>{p.venue||activities[p.kind]} · {p.town}</div>
+    {p.peak&&p.name!==p.peak&&<p className="note">Peak · {p.peak}</p>}
+    {p.trailhead&&<p className="note">Drive estimate to {p.trailhead}</p>}
+    <TrailDetails place={p}/>
+    {p.name==='Farley Ledges'?<p className="note"><Link href="https://www.mountainproject.com/area/105987560/farley-ledges">Mountain Project</Link> flags a closure. The <Link href={p.url}>Western Massachusetts Climbers’ Coalition</Link> describes partial access. The original lot is unavailable. Leave the Northfield Mountain lot before dark and check the current access map before visiting.</p>:p.accessNote&&<p className="note">{p.accessNote}</p>}
+    {p.date&&<p className="show-time">{pretty(p.date,{weekday:'long',month:'short',day:'numeric'})} · {p.time}{p.soldOut?' · Sold out':''}</p>}
+    <div className="links">
+      <Link href={url}><Navigation size={13}/>{distance(p)} · {duration(p.minutes)}<ArrowUpRight size={14}/></Link>
+      <Link href={p.url}>{p.ticketmaster?'Ticketmaster':p.date?'Show details':p.kind==='gym'?'Gym website':p.kind==='museum'?'Plan a visit':p.kind==='games'?'Private bookings':p.slug?'Indy details':p.url.startsWith('https://openskimap.org/')?'Ski map':p.forest?'Look up area':p.kind==='downhill'?'Resort website':p.kind==='climb'?'Access info':'Trail info'}<ArrowUpRight size={14}/></Link>
+    </div>
+    {p.kind==='downhill'&&<div className="affiliation">{p.pass?<Link href={p.passUrl||passSites[p.pass]}>{passLabel(p)} ↗</Link>:passLabel(p)}
+      <Link href={p.statusUrl}>{p.closed?closureLabel(p):p.openRuns+' of '+p.totalRuns+' trails open'} ↗</Link></div>}
+    {p.snow&&<Snowfall p={p}/>}
+    {p.lowSnow&&<p className="note">Low snow estimate for the selected dates. Check local trail reports for access.</p>}
+    {p.schedule&&<VenueHours place={p}/>}
+    {p.kind==='downhill'&&p.closed&&!loaded?<p className="note" role="status">Loading forecast…</p>:indoor(p)?<div className="match-detail">
+      {p.schedule?<div className="venue-interests">
+        <h3>{p.match==null?'Interests':p.match+'% match'}</h3>
+        <span>{p.styles.join(' · ')}</span>
+      </div>:<>
+        <h3>{p.match==null?'Find your matches':p.match+'% match'}</h3>
+        <p>{p.match==null?'Choose your interests to see a match score.':p.matched+' · '+p.interest+' points for interests.'}</p>
+        {!!p.styles.length&&<p>{p.styles.join(' · ')}</p>}
+      </>}
+    </div>:<>
+      <div className={'forecast'+(dates.length>2?' stacked':'')}>
+        {dates.map((date,i)=>{
+          const d=p.days[i],snow=p.snow?.byDate[date];
+          return <section key={date}>
+            <h3>{pretty(date,{weekday:'short',month:'short',day:'numeric'})}
+              {d&&<span className={weatherColors(d)} title={d.why}>{d.label}</span>}</h3>
+            {d?<><div className="conditions"><span className={weatherColors(d)}><Weather day={d} size={20}/></span>{d.min===d.max?d.min:d.min+'–'+d.max}°F · {d.condition}</div>
+              <div className="stats"><span><Droplets size={13}/>{d.chance}%</span><span><Wind size={14}/>{d.wind} mph</span>
+                {snow?<span><Snowflake size={13}/>{inches(snow.amount)} {snow.forecast?'by 9 am':'last 48h'}</span>:
+                  d.snow>0&&<span><Snowflake size={13}/>{inches(d.snow)} forecast</span>}
+                {p.camp&&<span title="Daily low"><Moon size={13}/>{d.low}°</span>}</div>
+              {snow?.cover&&<p className="cover-depth">
+                {snow.cover.depth!=null?'≈ '+inches(Math.round(snow.cover.depth*10)/10)+' on ground at 9 am':'Snow depth unknown'}
+                {snow.cover.low?' · Low snow':snow.cover.thin?' · Thin base':''}
+              </p>}
+              {dates.length<=2&&<p className="why">{d.why}</p>}</>:<p>Forecast unavailable</p>}
+          </section>;
+        })}
+      </div>
+      <p className="note"><Clock3 size={13}/>9 am–4 pm local · Preferred {preferences[p.kind]}</p>
+    </>}
+    <p className="note">{notes[p.kind]} {p.kind==='touring'&&<Link href="https://avalanche.org/us-avalanche-centers/">Avalanche centers ↗</Link>}</p>
+  </div>;
+}
+
+function Scoring(){
+  const dialog=useRef(null);
+  return <>
+    <button className="scoring-info" type="button" aria-haspopup="dialog" onClick={()=>{dialog.current.showModal();dialog.current.scrollTop=0}}>
+      <CircleHelp size={15}/>How trips are scored
+    </button>
+    <dialog ref={dialog} className="info scoring" aria-labelledby="scoring-title">
+      <div className="dialog-top"><h2 id="scoring-title">How trips are scored</h2>
+        <button onClick={()=>dialog.current.close()} aria-label="Close"><X size={19}/></button>
+      </div>
+      <p><b>Best trip</b> uses each place’s highest scoring day. Choose a date to rank that day alone. <b>Top picks</b> takes the best trip for each sport. Closed places come last.</p>
+      <h3>Weather comes first</h3>
+      <p>Each day starts at 100. Time outside the sport’s preferred temperature range, wind, precipitation and fog cost points. Conditions are local, from 9 am to 4 pm. Storms and freezing rain block bonuses. So does likely rain for climbing and skiing.</p>
+      <p>Skiing gets up to 12 extra points, one per inch of recent or forecast snow for that day. The weather colors always describe the forecast alone.</p>
+      <p>For backcountry skiing, under 12″ of estimated cover puts the trip at the bottom. From 12″ to under 24″, we use a quarter of the weather score and skip bonuses. Unknown cover stays unclassified. See Details &amp; sources for the assumptions.</p>
+      <h3>How much terrain for the drive?</h3>
+      <p>For hiking and mountain biking, we count up to <b>{trailMileCap} trail miles</b> before dividing by one-way driving hours. The full network mileage stays visible.</p>
+      <p>Downhill skiing uses open runs per hour and climbing uses selected routes per hour. Backcountry skiing uses weather and snow alone. A longer drive has no separate penalty.</p>
+      <p>The neutral rate is 10 trail miles or open runs per hour, or 100 climbing routes per hour. The same curve applies to each sport.</p>
+      <div className="bands">
+        <div><span>5 miles in 1 hour</span><span>−1.3 points</span></div>
+        <div><span>20 miles in 2 hours</span><span>0 points</span></div>
+        <div><span>40 miles in 2 hours</span><span>+1.3 points</span></div>
+        <div><span>400 routes in 2 hours</span><span>+1.3 points</span></div>
+      </div>
+      <p>For a rate <i>r</i> and neutral rate <i>n</i>, the adjustment is <b>4 × (r − n) / (r + n)</b>. It stays within four points either way. Missing counts or mileage get no adjustment.</p>
+      <p>Rock climbing counts only the styles you select. With both enabled, we add top-rope routes and boulder problems before dividing by driving hours. A climb tagged with both styles may count twice. Unknown style counts are neutral. Guide listings may include access restrictions.</p>
+      <p>We use published network totals first. A + marks a lower bound. ≈ marks approximate distances, including mapped estimates. Named ski tours may show a specific route. Select the mileage for its source. The backpack marks documented backcountry tent sites. The Backpacking filter hides hikes with explicit restrictions on backcountry camping. Areas with unknown rules stay visible. Check permits and seasonal restrictions before you go.</p>
+      <h3>Other ways to sort</h3>
+      <p>Best weather ignores driving and terrain. Shortest drive uses road distance. Snow sorting uses the selected ski day. Indoor matches use the interests you enter.</p>
+    </dialog>
+  </>;
+}
+
+function Info({dialog,checkedAt}){
+  return <dialog className="info" ref={dialog} aria-labelledby="about">
+    <div className="dialog-top"><h2 id="about">Conditions &amp; sources</h2><button onClick={()=>dialog.current.close()} aria-label="Close"><X size={19}/></button></div>
+    <h3>Outdoor weather</h3>
+    <WeatherKey/>
+    <p>Green means the temperature suits the activity. Cooler days shift toward blue and warmer days toward red. Darker shades mean more rain risk. Thunderstorms turn the whole badge magenta. Snow has its own icon and leaves the temperature color unchanged.</p>
+    <p>Rain takes priority in the label. Damp means drizzle or a 25–49% chance of rain. Wet means rain is forecast or the chance reaches 50%.</p>
+    <p>Each temperature is the average from 9 am to 4 pm local time. Cold and hot mean the average is at least 10°F outside the preferred range or an hour is at least 15°F outside it. Select a place for the temperature range, strongest wind and highest hourly chance of precipitation.</p>
+    <div className="bands">{Object.entries(preferences).map(([key,value])=><div key={key}><span>{activities[key]}</span><span>{value}</span></div>)}</div>
+    <p>These starting ranges draw on <Link href="https://bouldi.app/activities">activity weather guidance</Link> and <Link href="https://www.rei.com/learn/expert-advice/skinning-tips-for-uphill-travel-by-skis-or-splitboard.html">REI’s touring advice</Link>. Touring uses a slightly cooler range to account for the uphill effort. Individual preferences vary.</p>
+    <p>Both time outside that range and the hottest or coldest hour matter. Wind, precipitation and fog lower the rating. Likely rain or a wintry mix gives climbing and skiing a poor rating. Thunderstorms and freezing rain take priority and always get a poor rating.</p>
+    <p>The scoring guide at the bottom of the planner explains how weather, terrain and the drive affect the order. These estimates cannot determine avalanche danger, snowpack, trail conditions, open access or road safety.</p>
+    <h3>Backcountry snow cover</h3>
+    <p>We use <Link href="https://open-meteo.com/en/docs">modeled snow depth</Link> at the access point at 9 am local time. Snow that has fallen since October can melt or blow away. If depth is missing, we use season snowfall plus any forecast accumulation through the selected morning when those records are complete.</p>
+    <p>We flag less than 12″ as low snow and reduce the trip score for 12–24″. These are planning preferences. <Link href="https://www.nhstateparks.org/getmedia/4d0de74a-89c0-443f-b96d-f78861aea220/MonadnockNordicMap_web.aspx#page=2">Monadnock’s ungroomed trails</Link> use a 12″ minimum. Some <Link href="https://www.skimag.com/adventure/the-stake-atop-mount-mansfield/">Vermont tree skiers</Link> look for 40″ on the Mansfield stake. Neither number applies everywhere. Check current trail reports and the local avalanche forecast.</p>
+    <h3>Ski report</h3>
+    <p><Link href="https://www.onthesnow.com/united-states/skireport">OnTheSnow</Link> was checked {stamp(checkedAt)}. Open mountains have at least one trail open. Reported closures appear last, with estimated opening dates when available. Unverified listings and reports over 36 hours old appear only in the directory. Check operating hours on your dates. Pass labels describe affiliation. Indy Allied means discounted tickets. Blackouts and reservations vary.</p>
+    <p>Recent snowfall and season totals use mountain reports up to 24 hours old. ≈ marks model estimates near the map pin, including cumulative snow since October 1. Base is snow on the ground. For future ski days, the forecast sums up to 48 hours of new snow ending at 9 am at the mountain. Only full hours still ahead count. Today shows the last 48 hours. The two 72-hour columns refer to the latest report.</p>
+    <p>The <Link href="mountains.json">regional directory extract</Link> covers mapped downhill areas within 1,000 straight-line miles of Boston. It includes small and private hills. A directory entry alone does not establish opening or public access. Snow reports cover a subset of the directory.</p>
+    <p>Directory data from <Link href="https://openskidata.org/">OpenSkiData</Link>, © <Link href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</Link>, <Link href="https://openskimap.org/">OpenSkiMap.org</Link> and <Link href="https://skimap.org/">Skimap.org</Link>, under the <Link href="https://opendatacommons.org/licenses/odbl/1-0/">Open Database License</Link>. Pass directories from <Link href={passSites.Indy}>Indy</Link>, <Link href={passSites.Epic}>Epic</Link> and <Link href={passSites.Ikon}>Ikon</Link>.</p>
+    <h3>Indoor matches</h3>
+    <p>My interests uses the names and categories you enter. A favorite artist, climbing style, museum topic or game venue feature earns 95 points. A matching genre earns 80. Distance breaks ties. A dash means you haven’t chosen interests for that activity yet.</p>
+    <p>Indoor places show regular public hours in local time for each selected date. Schedules were checked Dec 11, 2026 and include some holiday changes. A closing time after midnight belongs to the day the venue opens. Places closed on all selected dates appear last. Contact the venue to confirm private bookings.</p>
+    <p>Concert listings were checked {checked} for Dec 12–13 and 19–20, 2026. See the show link for changes and availability. Spotify Live Events uses its own location setting.</p>
+    <h3>Places &amp; privacy</h3>
+    <p>Results combine regional picks with <Link href="https://apps.fs.usda.gov/arcx/rest/services/EDW/EDW_RecreationAreaActivities_01/MapServer/0">U.S. Forest Service locations</Link>. Hiking focuses on areas with peaks. Each drive and forecast uses a representative access point. For regional climbing and riding areas, total counts can cover several trailheads or cliffs. The drive is to the access point named in the listing. Check the exact access point and local restrictions.</p>
+    <p>Where network totals are missing, we estimate local trail miles from <Link href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</Link> via <Link href="https://download.geofabrik.de/north-america/us.html">Geofabrik</Link>. The <Link href="trail-estimates.json">estimated mileage data</Link> is available under the <Link href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL</Link>. Area boundaries are approximate. Bike and ski estimates count mapped trails for those activities. Coverage varies and a network can include seasonal closures.</p>
+    <p>Climbing style counts use the Toprope and Boulder categories in <Link href="https://backcountry.onxmaps.com/backcountry/map/discover">onX Backcountry</Link>. Area totals come from <Link href="https://www.mountainproject.com/">Mountain Project</Link>, <Link href="https://www.chalkclimbing.com/">Chalk</Link>, <Link href="https://crag.guide/">Crag Guide</Link> and the <Link href="https://www.accessfund.org/">Access Fund</Link>. Select a count in the details for its source. Coverage varies by guide. Check current access before you go.</p>
+    <p>Mountain biking includes riding areas from <Link href="https://www.nemba.org/trails">NEMBA</Link> and the <Link href="https://vmba.org/plan_your_ride/">Vermont Mountain Bike Association</Link>. Check Trail info for seasonal access and closures before riding.</p>
+    <p><Link href="https://open-meteo.com/">Open-Meteo</Link> provides location and forecast data. <Link href="https://project-osrm.org/">OSRM</Link> estimates one-way drives without traffic. When routing fails, ≈ marks straight-line miles multiplied by 1.3 at 45 mph.</p>
+    <p>Using your location rounds the coordinates to two decimals before routing. Your search uses external map and weather services. Saved places and interests stay in this browser. This browser reuses weather by destination and day, drive estimates, town lookups, ski reports and event searches for eight hours. Completed snowfall history is kept separately so only new days need fetching.</p>
+    <p>© <Link href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</Link> · <Link href="https://leafletjs.com/">Leaflet</Link> · <a href="leaflet-license.txt">License</a></p>
+  </dialog>;
+}
+
+const storeKey='eli-weekend-saved-v1';
+function bookmarks(){
+  try{const arr=JSON.parse(localStorage.getItem(storeKey));return new Set(Array.isArray(arr)?arr:[])}
+  catch{return new Set()}
+}
+const initialDates=allowedDates(weekends()[0]);
+const outdoorKinds=Object.keys(activities).filter(kind=>!indoor({kind}));
+const indoorKinds=Object.keys(activities).filter(kind=>indoor({kind}));
+function readTaste(){
+  try{
+    const t=JSON.parse(localStorage.getItem('eli-planner-interests'));
+    return readInterests(t);
+  }catch{}
+  return emptyTaste;
+}
+const boardFromHash=()=>['#ski','#inside'].includes(location.hash)?location.hash.slice(1):'outside';
+function App(){
+  const [query,setQuery]=useState(example.label),[known,setKnown]=useState(example);
+  const [chosen,setChosen]=useState(initialDates),[limit,setLimit]=useState(200);
+  const [board,setBoard]=useState(boardFromHash);
+  const [drivePoints,setDrivePoints]=useState([]),[skiMode,setSkiMode]=useState('Conditions');
+  const [skiDate,setSkiDate]=useState('');
+  const [taste,setTaste]=useState(readTaste),[pass,setPass]=useState('All mountains');
+  const [results,setResults]=useState({origin:example,dates:initialDates,limit:200,rows:[],checkedAt:statusDate});
+  const [busy,setBusy]=useState(true),[error,setError]=useState(''),[choices,setChoices]=useState([]);
+  const [climbing,setClimbing]=useState(climbTypes),[backpacking,setBackpacking]=useState(false);
+  const [sports,setSports]=useState(outdoorKinds),[indoorFilter,setIndoorFilter]=useState('all');
+  const [order,setOrder]=useState('picks'),[selection,setSelection]=useState('');
+  const [saved,setSaved]=useState(bookmarks),[onlySaved,setOnlySaved]=useState(false);
+  const [mobile,setMobile]=useState(matchMedia('(max-width: 900px)').matches),[showMap,setShowMap]=useState(false);
+  const info=useRef(null),modal=useRef(null),task=useRef(0);
+  useEffect(()=>{
+    const open=()=>info.current.showModal();
+    const source=document.getElementById('sources');
+    source.addEventListener('click',open);
+    const mq=matchMedia('(max-width: 900px)');
+    const resized=()=>{setMobile(mq.matches);setShowMap(false)};
+    mq.addEventListener('change',resized);
+    const navigate=()=>openBoard(boardFromHash());
+    window.addEventListener('hashchange',navigate);
+    search(example);
+    return ()=>{window.removeEventListener('hashchange',navigate);source.removeEventListener('click',open);mq.removeEventListener('change',resized)};
+  },[]);
+  React.useLayoutEffect(()=>{
+    if(showMap&&mobile)modal.current?.showModal();
+    else modal.current?.close();
+  },[showMap,mobile]);
+  function save(id){
+    const next=new Set(saved);
+    next.has(id)?next.delete(id):next.add(id);
+    setSaved(next);
+    try{localStorage.setItem(storeKey,JSON.stringify([...next]))}catch{}
+  }
+  async function search(place,dates=chosen,requestedLimit=limit){
+    const id=++task.current;
+    setError('');setChoices([]);setBusy(true);
+    try{
+      if(place==='gps')place=await locate();
+      else if(!place){
+        const options=await geocode(query);
+        if(id!==task.current)return;
+        if(options.length>1){setChoices(options);return}
+        place=options[0];
+      }
+      if(id!==task.current)return;
+      setQuery(place.label);setKnown(place);
+
+      const terrain=await openResorts();
+      if(id!==task.current)return;
+      const rows=await plan(place,dates,requestedLimit,terrain);
+      if(id!==task.current)return;
+      setResults({origin:place,dates,rows,limit:requestedLimit,terrain,checkedAt:terrain.checked});
+      setSelection('');
+    }catch(e){if(id===task.current)setError(e.message)}
+    finally{if(id===task.current)setBusy(false)}
+  }
+  function changeSports(next){
+    if(next.includes('climb')&&!climbing.length)setClimbing(climbTypes);
+    setSports(next);setSelection('');
+  }
+  function toggleClimbing(type){
+    const current=sports.includes('climb')?climbing:[];
+    const next=climbTypes.filter(t=>t===type?!current.includes(t):current.includes(t));
+    const others=sports.filter(k=>k!=='climb');
+    setClimbing(next);
+    setSports(next.length?[...others,'climb']:others);
+    setSelection('');
+  }
+  function toggleBackpacking(){
+    setBackpacking(!backpacking);
+    if(!sports.includes('pack'))setSports([...sports,'pack']);
+    setSelection('');
+  }
+  function choosePass(k){
+    setPass(k);setSelection('');
+  }
+  function changeSort(k){
+    setOrder(k);setSelection('');
+  }
+  const {origin,dates,rows}=results;
+  const focus=dates.includes(skiDate)?skiDate:dates[0];
+  const future=focus>isoDay();
+  const inside=board==='inside',skiBoard=board==='ski';
+  const outside=board==='outside',allSports=sports.length===outdoorKinds.length;
+  const noSports=outside&&!sports.length;
+  const skiing=outside&&sports.length>0&&sports.every(kind=>isSki({kind}));
+  const downhillOnly=outside&&sports.length===1&&sports[0]==='downhill';
+  const singleDay=dates[order]||(order==='snow'&&skiing?focus:null);
+  const filteredRows=useMemo(()=>outside?outdoorOptions(rows,climbing,backpacking):rows,[rows,climbing,backpacking,outside]);
+  const matches=useMemo(()=>filteredRows.filter(p=>
+    (skiBoard?p.kind==='downhill':inside?indoor(p)&&(indoorFilter==='all'||p.kind===indoorFilter):sports.includes(p.kind))&&
+    passMatches(p,pass==='All mountains'?[]:[pass])&&(!onlySaved||saved.has(p.id)))
+    .map(p=>inside?matchActivity(p,taste):p.snow?
+      {...p,lowSnow:singleDay?!!p.snow.byDate[singleDay]?.cover?.low:p.lowSnow,snow:{...p.snow,focus:{...p.snow.byDate[focus],likelyRain:p.days[dates.indexOf(focus)]?.likelyRain}}}:p),
+    [filteredRows,inside,skiBoard,indoorFilter,sports,pass,onlySaved,saved,taste,focus,dates,singleDay]);
+  const includeShows=inside&&(indoorFilter==='all'||indoorFilter==='music');
+  const sortOptions=inside?[['match','Best match'],['drive','Shortest drive'],...(includeShows?[['date','Show date']]:[])]:
+    [...(allSports&&!onlySaved?[['picks','Top picks']]:[]),['best','Best trip'],['weather','Best weather'],...(skiing?[['snow',future?'Snow by 9 am':'Last 48h snow']]:[]),['drive','Shortest drive'],...dates.map((d,i)=>[String(i),shortDate(d)])];
+  const sorting=sortOptions.some(([k])=>k===order)?order:sortOptions[0][0];
+  const visible=useMemo(()=>{
+    if(inside)return rankInside(matches,sorting);
+    if(sorting==='picks')return [...picks(matches),...rank(matches.filter(p=>p.lowSnow||p.closed),'best')];
+    return rank(matches,sorting);
+  },[matches,sorting,inside]);
+  const closedCount=visible.filter(p=>p.closed).length;
+  const lowCount=visible.filter(p=>p.lowSnow).length;
+  const availableCount=visible.length-closedCount-lowCount;
+  const countLabel=sorting==='picks'?(availableCount===1?'pick':'picks'):downhillOnly?'open':(availableCount===1?'place':'places');
+  const countText=availableCount+' '+countLabel+(lowCount?' · '+lowCount+' low snow':'')+(closedCount?' · '+closedCount+' closed':'');
+  const active=visible.find(r=>r.id===selection)||visible[0];
+  const index=visible.indexOf(active)+1;
+  // Keep the map focused on the available choices. A selected closure
+  // retains its original list number, even when the other closures are hidden.
+  const selectedClosed=active?.closed||active?.lowSnow?index:0;
+  const mapPlaces=useMemo(()=>{
+    if(!availableCount||(!closedCount&&!lowCount))return visible;
+    const shown=visible.slice(0,availableCount);
+    if(selectedClosed)shown.push({...visible[selectedClosed-1],rowNumber:selectedClosed});
+    return shown;
+  },[visible,availableCount,closedCount,lowCount,selectedClosed]);
+  const noWeather=matches.some(p=>p.days.some(d=>!d));
+  const isEstimate=matches.some(p=>p.estimate);
+  const details=(p,n)=><Details place={p} focus={focus} number={n} origin={origin} dates={dates} saved={saved.has(p.id)} onSave={save}/>;
+  const mapPanel=active&&<>
+    <AreaMap origin={origin} places={mapPlaces} selected={active.id} onSelect={setSelection}/>
+    {details(active,index)}
+  </>;
+  const showAll=sorting==='picks'&&matches.length>visible.length;
+  const renderRow=(p,i)=><Row key={p.id} place={p} n={i+1} dates={dates} active={active.id===p.id}
+    onSelect={id=>{setSelection(id);if(mobile)setShowMap(true)}} saved={saved.has(p.id)} onSave={save}/>;
+  const concertSearch='https://www.ticketmaster.com/search?q='+encodeURIComponent(origin.label==='Current location'?'concerts':'concerts in '+origin.label);
+  const liveShows=rows.some(p=>p.ticketmaster);
+  const openBoard=k=>{
+    setBoard(k);setOnlySaved(false);setIndoorFilter('all');changeSort(k==='inside'?'match':'picks');
+    history.replaceState(null,'','#'+k);
+  };
+  function saveTaste(next){
+    setTaste(next);changeSort('match');
+    try{localStorage.setItem('eli-planner-interests',JSON.stringify(next))}catch{}
+  }
+  const sortButton=([k,label])=><button key={k} onClick={()=>changeSort(k)} aria-label={'Sort by '+label} aria-pressed={sorting===k}>
+    {label}{sorting===k&&(k==='drive'?<ArrowUp size={12}/>:<ArrowDown size={12}/>)}</button>;
+  return <>
+    <div className="intro"><h1>Weekend planner</h1>
+      <nav className="board-switch" aria-label="Planner views">
+        {[['outside','Outdoors',Mountain],['inside','Indoors',House],['ski','Ski report',Snowflake]].map(([k,label,Icon])=>
+          <button key={k} aria-pressed={board===k} onClick={()=>openBoard(k)}><Icon size={16}/>{label}</button>)}
+      </nav>
+      <button className="saved-filter" aria-pressed={onlySaved} onClick={()=>{setOnlySaved(!onlySaved);setIndoorFilter('all');setSelection('')}}>
+        <Bookmark size={15} fill={onlySaved?'currentColor':'none'}/>Saved{saved.size?' ('+saved.size+')':''}
+      </button>
+    </div>
+    <form className="finder" onSubmit={e=>{e.preventDefault();search(known)}}>
+      <div className="field where">
+        <label htmlFor="origin">Starting point</label>
+        <div className="control"><MapPin size={17}/><input id="origin" type="text" required maxLength={100} autoComplete="off" placeholder="Town, ZIP or coordinates" value={query}
+          onFocus={e=>e.target.select()} onChange={e=>{setQuery(e.target.value);setChoices([]);setKnown(null);setError('');task.current++;setBusy(false)}}/>
+          <button type="button" className="locate" title="Use my location" aria-label="Use my location" disabled={busy} onClick={()=>search('gps')}><LocateFixed size={17}/></button>
+        </div>
+        {choices.length>0&&<div className="choices"><span>Choose a starting point</span>{choices.map(p=><button type="button" key={p.label} onClick={()=>search(p)}>{p.label}</button>)}</div>}
+      </div>
+      <DatePicker dates={chosen} busy={busy} onChange={d=>{setChosen(d);if(known)search(known,d)}}/>
+      <label className="field howfar">Max drive
+        <span className="control"><Route size={17}/><select value={limit} disabled={busy} onChange={e=>{const n=Number(e.target.value);setLimit(n);if(known)search(known,chosen,n)}}>
+          {[25,50,100,150,200,250,300,500,750,1000].map(n=><option key={n} value={n}>{n} miles</option>)}
+        </select><ChevronDown size={15}/></span>
+      </label>
+      <button className="go" disabled={busy} type="submit">{busy?'Searching…':'Find places'}<ArrowRight size={17}/></button>
+    </form>
+    {error&&<p className="error" role="alert">{error}</p>}
+    {outside&&<div className="types sports" role="group" aria-label="Outdoor sports">
+      <button type="button" className="all-sports" onClick={()=>changeSports(allSports?[]:outdoorKinds)}>
+        {allSports?'Deselect all':'Select all'}
+      </button>
+      {outdoorKinds.map(kind=>{
+        const Icon=icons[kind],selected=sports.includes(kind);
+        const styleName=selected&&kind==='climb'&&climbing.length===1?climbLabels[climbing[0]]:'';
+        const activity=<button type="button" key={kind} className="sport" aria-pressed={selected}
+          aria-label={styleName?'Rock climbing, '+styleName:undefined}
+          onClick={()=>changeSports(selected?sports.filter(k=>k!==kind):[...sports,kind])}>
+          <Icon size={17}/>{styleName?<><span className="climb-name">{activities[kind]}</span><span className="short-style">{styleName}</span></>:activities[kind]}
+        </button>;
+        let options;
+        if(kind==='downhill')options=<SkiPassMenu pass={pass} onPick={choosePass}/>;
+        if(kind==='climb')options=<SportMenu id="climb-options" label="Climbing styles" items={climbTypes}
+          labels={climbLabels} selected={selected?climbing:[]} onPick={toggleClimbing} multiple
+          summary={styleName}/>;
+        if(kind==='pack')options=<SportMenu id="hiking-options" label="Hiking options" items={['Backpacking']}
+          selected={backpacking?['Backpacking']:[]} onPick={toggleBackpacking}
+          hint="Hide hikes that prohibit backcountry camping. Places with unknown rules stay visible."
+          summary={selected&&backpacking?<Backpack size={14} aria-hidden="true"/>:''}/>;
+        return options?<div key={kind} className="sport-options">{activity}{options}</div>:activity;
+      })}
+    </div>}
+    {inside&&<nav className="types" aria-label="Activities">
+      {['all',...indoorKinds].map(kind=>{
+        const Icon=icons[kind];
+        return <button key={kind} onClick={()=>{setIndoorFilter(kind);setSelection('')}} aria-pressed={indoorFilter===kind}>
+          {Icon&&<Icon size={17}/>}{kind==='all'?'All indoors':activities[kind]}
+        </button>;
+      })}
+      <Interests taste={taste} onSave={saveTaste}/>
+    </nav>}
+    {(skiBoard||skiing)&&<SnowControls WeatherCell={WeatherCell} report={skiBoard} origin={origin} terrain={results.terrain} checkedAt={results.checkedAt} pass={pass} onPick={choosePass}
+      dates={dates} focus={focus} onFocus={setSkiDate} touring={skiing&&!sports.includes('downhill')}/>}
+    {skiBoard?<div className="ski-panel" aria-busy={busy}>
+      {busy&&<div className="search-note">Checking routes and forecasts…</div>}
+      {!busy&&<SkiBoard points={drivePoints} onPoints={setDrivePoints} mode={skiMode} setMode={setSkiMode} key={origin.label} rows={matches} origin={origin} focus={focus} future={future} renderDetails={details}/>}
+    </div>:noSports?<div className="empty no-sports" role="status">
+      Select one or more sports to see nearby places and forecasts.
+    </div>:<>
+    <div className="summary">
+      <div aria-live="polite">{busy?'Finding places…':<><strong>{countText}</strong><span className={closedCount?'near-origin':''}> near {origin.label}</span></>}</div>
+      {!inside&&visible.some(p=>p.snow)&&<div className="snow-key"><Snowflake size={14}/>
+        {dates.some(d=>d<=isoDay())?(dates.some(d=>d>isoDay())?'Today · last 48h / Future · by 9 am':'Snow in the last 48 hours'):'New snow by 9 am local'}</div>}
+      <div className="sorts">
+        <label className="sort"><span className="sr-only">Sort results</span><select value={sorting} onChange={e=>changeSort(e.target.value)}>
+          {sortOptions.map(([k,label])=><option key={k} value={k}>{label}</option>)}
+        </select><ChevronDown size={14}/></label>
+        {mobile&&active&&<button className="map-button" onClick={()=>setShowMap(true)}><MapIcon size={15}/>Map</button>}
+      </div>
+    </div>
+    {!busy&&noWeather&&<p className="forecast-status" role="status">
+      {weatherLimited()?'Open-Meteo has reached its request limit. Some forecasts will be unavailable until it resets.':'Some forecasts are unavailable. Use Find places to retry.'}
+      {' '}Best trip lists places without a forecast last, using terrain per drive hour where available.
+    </p>}
+    {includeShows&&<div className="calendar-note"><span>{liveShows?'Ticketmaster and venue listings':'Selected Northeast shows · Checked '+checked}</span>
+      <Link href={concertSearch}>Search Ticketmaster ↗</Link><Link href="https://open.spotify.com/concerts">Spotify Live Events ↗</Link></div>}
+    {inside&&matches.some(p=>p.match==null)&&<p className="interest-hint">Choose <b>My interests</b> to match places and shows to your tastes.</p>}
+    {active?<div className="split" aria-busy={busy}>
+      <div className={'list '+(inside?'indoor-list':dates.length>3?'many-days':'')} style={{'--day-count':dates.length}}>
+        <div className="columns">
+          <span>{inside?'Event or place':'Destination'}</span>
+          {sortButton(['drive','Drive'])}
+          {inside?sortButton(['match','Match']):<div className="day-strip">{dates.map((d,i)=>sortButton([String(i),shortDate(d)]))}</div>}
+        </div>
+        {visible.slice(0,availableCount).map(renderRow)}
+        {showAll&&<button className="all-results" onClick={()=>changeSort('best')}>Show all {matches.length-closedCount-lowCount} places <ArrowRight size={15}/></button>}
+        {lowCount>0&&<h3 className="closed-divider">Low snow estimate · {lowCount}</h3>}
+        {visible.slice(availableCount,availableCount+lowCount).map((p,i)=>renderRow(p,i+availableCount))}
+        {closedCount>0&&<h3 className="closed-divider">{inside?'Closed on selected dates':'Closed now'} · {closedCount}</h3>}
+        {visible.slice(availableCount+lowCount).map((p,i)=>renderRow(p,i+availableCount+lowCount))}
+        <div className="legend">
+          <p>{inside?'Interests determine matches · Distance breaks ties':'Daytime temperatures in °F · One-way drives'}</p>
+          {matches.some(p=>p.camp)&&<p className="camp-key"><Backpack size={13}/> Backcountry tent sites · Check access and permits</p>}
+          {backpacking&&matches.some(p=>p.kind==='pack')&&<p>Camping rules are unverified for hikes without a backpack.</p>}
+          {matches.some(p=>p.trails)&&<p>≈ Approximate trail miles · + Minimum reported mileage</p>}
+          {matches.some(p=>p.snow)&&<p>{future?'Snow by 9 am local · Up to 48 forecast hours · ':''}≈ Estimated season snow since October 1</p>}
+          {isEstimate&&<p>≈ Estimated from straight-line distance. Road data unavailable.</p>}
+        </div>
+      </div>
+      {!mobile&&<aside>{mapPanel}</aside>}
+    </div>:!busy&&<div className="empty">
+      <h2>{onlySaved?'No saved matches':indoorFilter==='music'?'No listed shows in range':downhillOnly?'No resorts with a recent status match':'No places in range'}</h2>
+      <p>{onlySaved?'Bookmark a destination to keep it here.':indoorFilter==='music'?'Try other days or a longer drive.':'Try a longer drive, different filter or another town.'}</p>
+      {onlySaved&&<button onClick={()=>setOnlySaved(false)}>See all places →</button>}
+    </div>}
+    </>}
+    <footer>Northeast picks &amp; U.S. national forests <span>Forecasts by <Link href="https://open-meteo.com/">Open-Meteo</Link> · Routes by <Link href="https://project-osrm.org/">OSRM</Link></span><Scoring/></footer>
+    {mobile&&<dialog className="mobile-map" ref={modal} onClose={()=>setShowMap(false)} aria-label={inside?"Map and venue details":"Map and forecast"}>
+      <div className="dialog-top"><span>{countText} near {origin.label}</span><button onClick={()=>setShowMap(false)} aria-label="Close map"><X size={18}/></button></div>
+      {showMap&&mapPanel}
+    </dialog>}
+    <Info dialog={info} checkedAt={results.checkedAt}/>
+  </>;
+}
+createRoot(document.getElementById('root')).render(<App/>);

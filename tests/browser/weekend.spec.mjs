@@ -1,0 +1,317 @@
+import {test,expect} from '@playwright/test';
+
+test.beforeEach(async({page})=>{
+  // Exercise the local catalog without depending on weather, map or routing services.
+  await page.route('https://**/*',route=>route.abort());
+  await page.route('**/tools/weekend/open.json',route=>route.fulfill({json:{
+    checked:new Date().toISOString(),
+    runs:{'vermont/mount-snow':{runs:[3,18]},'vermont/stratton-mountain':{runs:[4,12]}},
+    closed:{'vermont/okemo-mountain-resort':{reason:'Closed',projected:null}}
+  }}));
+  await page.goto('/tools/weekend/');
+  await expect(page.getByRole('button',{name:'Find places'})).toBeEnabled({timeout:12000});
+});
+
+test('outdoor selections survive switching to Saved and Indoors, and can be cleared or restored',async({page})=>{
+  const sports=page.getByRole('group',{name:'Outdoor sports'});
+  const selected=sports.locator('.sport[aria-pressed=true]');
+  const sport=name=>sports.getByRole('button',{name,exact:true});
+  const results=page.locator('.list .subtitle');
+  const kinds=async()=>[...new Set((await results.allTextContents()).map(s=>s.split('·')[0].trim()))].sort();
+  await expect(sports.getByRole('checkbox')).toHaveCount(0);
+  await expect(selected).toHaveCount(5);
+  await sports.getByRole('button',{name:'Deselect all'}).click();
+  await expect(selected).toHaveCount(0);
+  await expect(page.locator('.no-sports')).toBeVisible();
+  await expect(results).toHaveCount(0);
+  await sport('Rock climbing').press('Space');
+  await sport('Mountain biking').click();
+  await expect(sport('Mountain biking')).toHaveCSS('color','rgb(199, 49, 54)');
+  await expect(sport('Hiking')).toHaveCSS('color','rgb(35, 36, 33)');
+  expect(await kinds()).toEqual(['Mountain biking','Rock climbing']);
+  await page.locator('.sort select').selectOption('drive');
+  expect(await results.filter({hasText:'Mountain biking'}).count()).toBeGreaterThan(15);
+  await page.locator('.result .save').first().click();
+  await page.locator('.saved-filter').click();
+  await expect(results).toHaveCount(1);
+  await expect(selected).toHaveCount(2);
+  await page.locator('.saved-filter').click();
+  await page.getByRole('button',{name:'Indoors',exact:true}).click();
+  await page.getByRole('button',{name:'Indoor climbing',exact:true}).click();
+  expect(await kinds()).toEqual(['Indoor climbing']);
+  await page.getByRole('button',{name:'Outdoors',exact:true}).click();
+  expect(await kinds()).toEqual(['Mountain biking','Rock climbing']);
+  await sport('Mountain biking').click();
+  expect(await kinds()).toEqual(['Rock climbing']);
+  await sports.getByRole('button',{name:'Select all'}).click();
+  await expect(selected).toHaveCount(5);
+  expect(await kinds()).toHaveLength(5);
+});
+
+test('ski passes only filter downhill results and snow sorting works for both ski sports',async({page})=>{
+  const sport=name=>page.getByRole('button',{name,exact:true});
+  await page.getByRole('button',{name:'Deselect all'}).click();
+  await sport('Downhill skiing').click();
+  await sport('Backcountry skiing').click();
+  await expect(page.locator('.ski-day')).toBeVisible();
+  await page.locator('.sort select').selectOption('snow');
+  await expect(page.locator('.sort select')).toHaveValue('snow');
+  await sport('Hiking').click();
+  await expect(page.locator('.sort select')).toHaveValue('best');
+  await page.getByRole('button',{name:/^Ski pass/}).click();
+  await page.getByRole('button',{name:'Epic',exact:true}).click();
+  await expect(page.locator('.sports .sport[aria-pressed=true]')).toHaveCount(3);
+  await expect(page.locator('.result .pass-name')).toHaveCount(2);
+  await expect(page.locator('.result.closed')).toHaveCount(1);
+  await expect(page.locator('.subtitle').filter({hasText:'Hiking'}).first()).toBeVisible();
+  await sport('Downhill skiing').click();
+  await expect(page.locator('.result .pass-name')).toHaveCount(0);
+  await expect(page.locator('.result.closed')).toHaveCount(0);
+  await page.getByRole('button',{name:'Ski report',exact:true}).click();
+  await expect(page.locator('.resort-open')).toHaveCount(2);
+  await page.getByRole('button',{name:'Outdoors',exact:true}).click();
+  await expect(sport('Downhill skiing')).toHaveAttribute('aria-pressed','false');
+  await expect(sport('Hiking')).toHaveAttribute('aria-pressed','true');
+  await expect(sport('Backcountry skiing')).toHaveAttribute('aria-pressed','true');
+});
+
+test('hiking shows network miles, camping where documented, and the scoring guide at the bottom',async({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  const click=name=>page.getByRole('button',{name,exact:true}).click();
+  await click('Deselect all');
+  await click('Hiking');
+  await expect(page.getByRole('button',{name:'Backpacking',exact:true})).toHaveCount(0);
+  const row=name=>page.locator('.list .result').filter({hasText:name});
+  const day=row('Sleeping Giant'),camp=row('Green Mountain National Forest');
+  await expect(day.locator('.trail-length')).toContainText('40 mi');
+  await expect(day.locator('.camp-icon')).toHaveCount(0);
+  await expect(camp.locator('.camp-icon')).toBeVisible();
+  await expect(camp.locator('.entry')).toHaveAccessibleName(/Backcountry tent camping/);
+  await camp.locator('.entry').click();
+  await expect(page.locator('.mobile-map .camp-details')).toContainText('Stratton Pond');
+  await expect(page.locator('.camp-details a')).toHaveAttribute('href',/appalachiantrail.org/);
+  await expect(page.locator('.trail-details')).toContainText('350 mi');
+  await expect(page.locator('.trail-details')).toContainText('Score uses 100 mi');
+  await click('Close map');
+  await page.locator('footer .scoring-info').click();
+  const dialog=page.getByRole('dialog',{name:'How trips are scored'});
+  await expect(dialog).toContainText('100 trail miles');
+  await expect(dialog).toContainText('open runs per hour');
+  await expect(dialog).toContainText('20 miles in 2 hours');
+  await page.keyboard.press('Escape');
+  await expect(dialog).not.toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
+});
+
+test('a forecast quota error stops further requests and leaves the destination list usable',async({page})=>{
+  let requests=0;
+  await page.route('https://api.open-meteo.com/**',route=>{
+    requests++;
+    return route.fulfill({status:429,json:{reason:'Daily API request limit exceeded.'}});
+  });
+  await page.getByRole('button',{name:'Find places'}).click();
+  await expect(page.locator('.forecast-status')).toContainText('request limit',{timeout:12000});
+  expect(requests).toBe(1);
+  await page.reload();
+  await expect(page.locator('.forecast-status')).toContainText('request limit',{timeout:12000});
+  expect(requests).toBe(1);
+  await expect(page.locator('.entry').first()).toBeVisible();
+});
+
+test('forecasts and snow history are shared across tabs and reloads and low snow stays distinct from closures',async({page,context})=>{
+  let forecasts=0;
+  const go=()=>page.getByRole('button',{name:'Find places'});
+  await page.route('https://api.open-meteo.com/**',route=>{
+    const params=new URL(route.request().url()).searchParams;
+    forecasts++;
+    const start=Date.parse(params.get('start_date'))/1000;
+    const end=Date.parse(params.get('end_date'))/1000+86400;
+    if(params.has('daily')){
+      const time=Array.from({length:(end-start)/86400},(_,i)=>new Date((start+i*86400)*1000).toISOString().slice(0,10));
+      const daily={time,snowfall_sum:time.map(()=>1)};
+      return route.fulfill({json:params.get('latitude').split(',').map(()=>({daily}))});
+    }
+    const time=Array.from({length:(end-start)/3600},(_,i)=>start+i*3600);
+    const hourly={time};
+    for(const key of params.get('hourly').split(','))hourly[key]=time.map(()=>key==='temperature_2m'?60:key==='snow_depth'?0.1:0);
+    const json=params.get('latitude').split(',').map(()=>({hourly,timezone:'UTC'}));
+    return route.fulfill({json});
+  });
+  await go().click();
+  await expect(go()).toBeEnabled({timeout:12000});
+  await expect(page.locator('.weather-chip').first()).toContainText('60°');
+  expect(forecasts).toBeGreaterThan(0);
+  const count=forecasts;
+  await page.getByRole('button',{name:'Deselect all'}).click();
+  await page.getByRole('button',{name:'Backcountry skiing',exact:true}).click();
+  await expect(page.locator('.closed-divider')).toContainText('Low snow estimate');
+  await expect(page.locator('.result.low-snow .title-cell strong').first()).toHaveCSS('text-decoration-line','line-through');
+  await expect(page.locator('.result.closed')).toHaveCount(0);
+  await expect(page.locator('.cover-depth').first()).toContainText('3.9');
+  const other=await context.newPage();
+  await other.route('https://**/*',route=>{
+    if(route.request().url().includes('api.open-meteo.com'))forecasts++;
+    return route.abort();
+  });
+  await other.goto('/tools/weekend/');
+  await expect(other.getByRole('button',{name:'Find places'})).toBeEnabled({timeout:12000});
+  await expect(other.locator('.weather-chip').first()).toContainText('60°');
+  await other.close();
+  await page.reload();
+  await expect(go()).toBeEnabled({timeout:12000});
+  await expect(page.locator('.weather-chip').first()).toContainText('60°');
+  expect(forecasts).toEqual(count);
+});
+
+test('outdoor routes appear with source and driving rate, while touring shows mileage only',async({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  const click=name=>page.getByRole('button',{name,exact:true}).click();
+  await click('Deselect all');
+  await click('Rock climbing');
+  const area=page.locator('.list .result').filter({hasText:'Ragged Mountain'});
+  await expect(area.locator('.entry')).toHaveAccessibleName(/48 top rope · 1 boulder/);
+  await area.locator('.entry').click();
+  const details=page.locator('.mobile-map .trail-details');
+  await expect(details).toContainText('routes per drive hour');
+  await expect(details.locator('a')).toHaveAttribute('href',/mountainproject.com.*ragged-mountain/);
+  await click('Close map');
+  await click('Rock climbing');
+  await click('Backcountry skiing');
+  await page.locator('.list .result .entry').first().click();
+  await expect(details).toContainText('mi');
+  await expect(details).not.toContainText('per drive hour');
+  await click('Close map');
+  await page.locator('footer .scoring-info').click();
+  const dialog=page.getByRole('dialog',{name:'How trips are scored'});
+  await expect(dialog).toContainText('100 climbing routes per hour');
+  await expect(dialog).toContainText('Backcountry skiing uses weather and snow alone');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
+});
+
+test('sport dropdowns apply immediately and keep their selections across boards',async({page})=>{
+  await page.setViewportSize({width:375,height:820});
+  const button=name=>page.getByRole('button',{name,exact:typeof name==='string'});
+  const row=name=>page.locator('.result').filter({hasText:name});
+  await button('Deselect all').click();
+  await button('Hiking').click();
+  await button('Rock climbing').click();
+  const climb=button(/^Climbing styles/),hike=button(/^Hiking options/);
+  await climb.click();
+  await expect(button('Top rope')).toHaveAttribute('aria-pressed','true');
+  await expect(button('Bouldering')).toHaveAttribute('aria-pressed','true');
+  await button('Top rope').click();
+  await expect(row('Pinnacle Rock')).toHaveCount(0);
+  await expect(row('Quincy Quarries').locator('.trail-length')).toHaveText('23 boulders');
+  await expect(button('Bouldering')).toBeVisible();
+  await button('Top rope').click();
+  await expect(row('Pinnacle Rock')).toHaveCount(1);
+  await button('Bouldering').click();
+  await expect(row('Quincy Quarries').locator('.trail-length')).toHaveText('179 top rope');
+  await page.keyboard.press('Escape');
+  await expect(climb).toBeFocused();
+  await expect(row('Sleeping Giant')).toHaveCount(1);
+  await hike.click();
+  await button('Backpacking').click();
+  await expect(row('Sleeping Giant')).toHaveCount(0);
+  await expect(row('Blue Hills Reservation')).toHaveCount(1);
+  await expect(row('Green Mountain National Forest')).toHaveCount(1);
+  await button('Indoors').click();
+  await button('Outdoors').click();
+  await expect(row('Sleeping Giant')).toHaveCount(0);
+  await expect(row('Quincy Quarries').locator('.trail-length')).toHaveText('179 top rope');
+  await hike.click();
+  await button('Backpacking').click();
+  await expect(row('Sleeping Giant')).toHaveCount(1);
+  await climb.click();
+  await button('Top rope').click();
+  await expect(button('Rock climbing')).toHaveAttribute('aria-pressed','false');
+  await button('Bouldering').click();
+  await expect(page.locator('.sport-options:has(#climb-options) .sport')).toHaveAttribute('aria-pressed','true');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
+});
+
+test('the expanded catalog shows separate crag styles, a single Farley and shared multi-sport areas',async({page})=>{
+  const click=name=>page.getByRole('button',{name,exact:true}).click();
+  await click('Deselect all');
+  await click('Rock climbing');
+  await page.locator('.howfar select').selectOption('500');
+  await expect(page.getByRole('button',{name:'Find places'})).toBeEnabled({timeout:15000});
+  const rows=name=>page.locator('.list .result').filter({hasText:name});
+  await expect(rows('Farley Ledges')).toHaveCount(1);
+  await expect(rows('Farley Ledges')).toContainText('≈ 400 total · Styles unknown');
+  await rows('Farley Ledges').locator('.entry').click();
+  await expect(page.locator('.details')).toContainText('Northfield Mountain');
+  await expect(page.locator('.details')).toContainText('No routes-per-hour adjustment');
+  await expect(rows('Pawtuckaway')).toContainText('86 top rope · 996 boulders');
+  await expect(rows('Adirondacks')).toContainText('327 top rope · 574 boulders');
+  await expect(rows('Whitehorse Ledge')).toHaveCount(1);
+  await click('Mountain biking');
+  await expect(rows('Lynn Woods')).toHaveCount(2);
+  await expect(rows('Lake Placid / Wilmington')).toContainText('51 mi');
+  await click('Backcountry skiing');
+  await expect(rows('Gulf of Slides')).toHaveCount(1);
+  await expect(rows('Mount Mansfield')).toHaveCount(1);
+});
+
+test('indoor hours follow selected dates, including closed venues and concerts',async({page})=>{
+  await page.clock.setFixedTime(new Date('2026-12-11T17:00:00Z'));
+  await page.evaluate(()=>localStorage.setItem('eli-planner-interests',JSON.stringify({artists:'moe.',music:['Jazz'],gym:['Bouldering']})));
+  await page.reload();
+  const button=name=>page.getByRole('button',{name,exact:true});
+  const row=name=>page.locator('.result').filter({hasText:name});
+  const hours=page.getByRole('region',{name:'Opening hours'});
+  await expect(button('Find places')).toBeEnabled();
+  await button('Indoors').click();
+  await button('Museums').click();
+  await expect(page.locator('.calendar-note')).toHaveCount(0);
+  await expect(row('Yale Peabody').locator('.row-hours')).toContainText('Sun 12pm–5pm');
+  await expect(row('New England Air Museum').locator('.row-hours')).toContainText('Sat, Sun 9am–4pm');
+  await button('My interests').click();
+  await expect(button('Jazz')).toHaveAttribute('aria-pressed','true');
+  await button('Engineering').click();
+  await button('Groups of 10+').click();
+  await button('Save interests').click();
+  await expect(row('New England Air Museum').locator('.match')).toHaveText('95%');
+  await button('Board games').click();
+  await row('Elm City Games').locator('.entry').click();
+  await expect(hours).toContainText('10am–midnight');
+  await expect(hours).toContainText('private space');
+  await expect(page.locator('.links a').last()).toHaveAttribute('href',/elmcitygames/);
+  await expect(row('Boards & Brews').locator('.match')).toHaveText('95%');
+  await button('Indoor climbing').click();
+  await expect(row('Rock Climb Fairfield').locator('.row-hours')).toContainText('Sun 9am–6pm');
+  await button('Concerts').click();
+  await expect(page.locator('.result').first()).toBeVisible();
+  await expect(page.locator('.row-hours,.venue-hours')).toHaveCount(0);
+  await expect(page.locator('.show-time')).toBeVisible();
+  await button('Board games').click();
+  const selectDates=async days=>{
+    await page.locator('#dates').click();
+    await button('Clear').click();
+    for(const day of days)await button(day).click();
+    await button('Apply dates').click();
+    await expect(button('Find places')).toBeEnabled();
+  };
+  await selectDates(['Monday, December 14']);
+  await expect(row('Back Again')).toHaveClass(/closed/);
+  await expect(page.locator('.closed-divider')).toContainText('Closed on selected dates');
+  await row('Back Again').locator('.entry').click();
+  await expect(hours.locator('dd')).toHaveText('Closed');
+  await expect(page.locator('.details')).not.toContainText('Loading forecast');
+  await selectDates(['Saturday, December 12','Monday, December 14','Wednesday, December 16','Friday, December 18','Saturday, December 19']);
+  await expect(row('Back Again')).not.toHaveClass(/closed/);
+  await expect(row('Back Again').locator('.row-hours')).toContainText('Mon 14 closed');
+  await page.setViewportSize({width:375,height:812});
+  await button('Museums').click();
+  await expect(row('Yale Peabody').locator('.venue-subtitle')).toContainText('New Haven, CT');
+  await row('Yale Peabody').locator('.entry').click();
+  await expect(hours.locator('dd')).toHaveCount(5);
+  await expect(hours.locator('dd').nth(1)).toHaveText('Closed');
+  await button('Close map').click();
+  await button('My interests').click();
+  await expect(button('Save interests')).toBeInViewport();
+  await button('Clear').click();
+  await button('Save interests').click();
+  await expect(row('Yale Peabody').locator('.match')).toHaveText('—');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+});
