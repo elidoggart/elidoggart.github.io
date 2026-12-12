@@ -333,7 +333,7 @@ function Details({place,number,dates,origin,onSave,saved,focus}){
         <span>{p.styles.join(' · ')}</span>
       </div>:<>
         <h3>{p.match}% match</h3>
-        <p>Drive {Math.round(p.rating.distancePoints)}/50 · Popularity {Math.round(p.rating.popularityPoints)}/50{p.rating.bonus?' · '+p.matched+' +'+p.rating.bonus:''}</p>
+        <p>Drive {p.rating.distancePoints}/50 · Popularity {p.rating.popularityPoints}/50{p.rating.bonus?' · '+p.matched+' +'+p.rating.bonus:''}</p>
         <p>{p.listeners?<>{p.lead||p.artists?.[0]} · {p.listeners.toLocaleString('en-US')} unique <Link href="https://listenbrainz.org/">ListenBrainz</Link> {p.listeners===1?'listener':'listeners'} · All time</>:
           p.rating.venue?<><Link href={p.rating.venue.source}>Venue capacity</Link> · {p.rating.venue.size.toLocaleString('en-US')} · Popularity estimate</>:
           'Popularity unknown · Neutral score'}</p>
