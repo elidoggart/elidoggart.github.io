@@ -150,7 +150,7 @@ test('forecasts and snow history are shared across tabs and reloads and low snow
   await expect(page.locator('.cover-depth').first()).toContainText('3.9');
   const other=await context.newPage();
   await other.route('https://**/*',route=>{
-    if(route.request().url().includes('api.open-meteo.com'))forecasts++;
+    if(new URL(route.request().url()).hostname==='api.open-meteo.com')forecasts++;
     return route.abort();
   });
   await other.goto('/tools/weekend/');

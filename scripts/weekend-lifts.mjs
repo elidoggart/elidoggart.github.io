@@ -30,7 +30,12 @@ export function closedTerrain(html){
 export function openTerrain(html){
   const table=[...sections(html)].find(s=>s.title==='open')?.table;
   if(!table||!table.includes('Runs Open'))return {};
-  const text=v=>v?.replace(/<svg\b[^]*?<\/svg>/gi,'').replace(/<[^>]*>/g,'').replace(/&quot;/g,'"').trim();
+  // A value can span several text nodes. Skip sort icons and separate
+  // fragments so neighboring numbers cannot accidentally become one number.
+  function text(cell){
+    const parts=cell.split(/<svg\b[^]*?<\/svg>|<[^>]+>/i);
+    return parts.join(' ').replace(/&quot;/g,'"').replace(/\s+/g,' ').trim();
+  }
   const headers=[...table.matchAll(/<th\b[^>]*scope="col"[^>]*>([^]*?)<\/th>/gi)].map(([,v])=>text(v));
   const counts=v=>v?.match(/^(\d+)\s*\/\s*(\d+)$/)?.slice(1).map(Number);
   const inches=v=>/^\d+(?:\.\d+)?"$/.test(v)?Number(v.slice(0,-1)):null;

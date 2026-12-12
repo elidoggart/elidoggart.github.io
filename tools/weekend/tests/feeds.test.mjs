@@ -131,6 +131,16 @@ test('open terrain matches labeled columns, requires open runs and expires',()=>
   assert.equal(confirmedResort(p,status,now+36*3600000),null);
   assert.equal(confirmedResort({...p,name:'Mount Snow'},status,now),null);
 });
+test('resort tables read split counts and ignore sort icons without merging adjacent numbers',()=>{
+  const html='<h2>Open</h2><table><tr><th scope="col">Name</th>'+
+    '<th scope="col"><span>Runs Open<svg><title>Sort</title></svg></span></th></tr>'+
+    '<tr><td><a href="/vermont/stowe-mountain-resort/skireport">Stowe</a></td><td>2<!-- --> / <span>15</span></td></tr>'+
+    '<tr><td><a href="/vermont/mount-snow/skireport">Snow</a></td><td>1<span>2</span>/15</td></tr></table>';
+  const runs=openTerrain(html);
+  assert.deepEqual(Object.keys(runs),['vermont/stowe-mountain-resort']);
+  assert.deepEqual(runs['vermont/stowe-mountain-resort'].runs,[2,15]);
+});
+
 test('only explicit closure sections flag a mountain and projected openings remain estimates',()=>{
   const row=(slug,cell='')=>'<tr><td><a href="/vermont/'+slug+'/skireport">Mountain</a></td><td></td><td>'+cell+'</td></tr>';
   const html='<h2>Open</h2><h2>Weekends Only</h2><table>'+row('bromley-mountain','0/6')+'</table>'+
