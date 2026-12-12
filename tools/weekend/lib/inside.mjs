@@ -26,10 +26,10 @@ const normalize=text=>text.toLowerCase().normalize('NFKD').replace(/[\u0300-\u03
 export function concertScore(p,favorite,genreMatch){
   // A smooth decline keeps the score independent of the user's radius.
   const miles=p.mi,venue=p.listeners>0?null:venueSize(p);
-  const distancePoints=Number.isFinite(miles)&&miles>=0?50*50/(miles+50):25;
-  const popularityPoints=p.listeners>0?Math.min(50,10*Math.log10(p.listeners)):venue?50*venue.size/(venue.size+600):25;
+  const distancePoints=Number.isFinite(miles)&&miles>=0?Math.round(2500/(miles+50)):25;
+  const popularityPoints=Math.round(p.listeners>0?Math.min(50,10*Math.log10(p.listeners)):venue?50*venue.size/(venue.size+600):25);
   const bonus=favorite?25:genreMatch?10:0;
-  return {venue,distancePoints,popularityPoints,bonus,score:Math.min(100,Math.round(distancePoints+popularityPoints+bonus))};
+  return {venue,distancePoints,popularityPoints,bonus,score:Math.min(100,distancePoints+popularityPoints+bonus)};
 }
 export function matchActivity(p,taste){
   const music=p.kind==='music';

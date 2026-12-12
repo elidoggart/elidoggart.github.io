@@ -134,6 +134,16 @@ test('concerts balance distance and popularity while other indoor matches stay p
   assert.equal(matchActivity({...show,kind:'gym',styles:['Rope climbing']},preference).match,0);
 });
 
+test('concert totals add the whole points shown for drive and popularity',()=>{
+  const show={kind:'music',name:'Concert',mi:99,town:'Boston, MA',venue:'MGM Music Hall at Fenway Park'};
+  for(const [listeners,points] of [[undefined,45],[2900,35]]){
+    const {match,rating}=matchActivity({...show,listeners},emptyTaste);
+    assert.equal(match,17+points);
+    assert.equal(rating.distancePoints,17);
+    assert.equal(rating.popularityPoints,points);
+  }
+});
+
 import {boston,coordinates,pointKey} from '../lib/geo.mjs';
 import {regionalMountains,indyMountains,confirmedResort,passMatches} from '../lib/resorts.mjs';
 import {inRegion,parseIndy} from '../../../scripts/weekend-indy.mjs';
