@@ -1,5 +1,7 @@
 import {provider} from './jambase.mjs';
 import {listenerLookup} from './listeners.mjs';
+import {venueCalendars,combineShows} from './calendars.mjs';
+import {miles} from '../tools/weekend/lib/geo.mjs';
 import {planningEnd} from '../tools/weekend/lib/date-window.mjs';
 import {driveLimits} from '../tools/weekend/lib/concert-query.mjs';
 
@@ -91,20 +93,23 @@ async function merge(store,region,entries,group,checked,{updates,replace}){
 export function concertCache({key,store,fetcher=fetch,now=Date.now,pause}){
   const api=provider(key,fetcher);
   const ratings=listenerLookup({store,fetcher,now,pause});
+  const calendars=venueCalendars({store,fetcher,now});
   async function search(params){
-    if(!key)return {days:[]};
+    const includeVenues=params.get('calendars')==='1',readOnly=params.has('listeners');
+    if(!key&&!includeVenues)return {days:[]};
     const time=now(),todayISO=eastern.format(time),today=dayNumber(todayISO);
     const region=parse(params,todayISO);
     if(!region)return null;
-    if(params.has('listeners'))return ratings(region,Number(params.get('listeners')));
+    if(readOnly&&!includeVenues)return ratings(region,Number(params.get('listeners')));
+    const extras=includeVenues?calendars(region,readOnly).catch(()=>[]):[];
     const entries=await store.list({prefix:region.prefix});
     const expired=[...entries.keys()].filter(k=>dayNumber(k.slice(-10))<today);
-    if(expired.length){
+    if(!readOnly&&expired.length){
       await store.delete(expired);
       for(const k of expired)entries.delete(k);
     }
     const groups=missing(region,entries,time,today);
-    if(groups.length&&!((await store.get('retryAfter'))>time)){
+    if(!readOnly&&key&&groups.length&&!((await store.get('retryAfter'))>time)){
       try{
         const reserve=await budget(api,store,now);
         for(const group of groups){
@@ -117,12 +122,24 @@ export function concertCache({key,store,fetcher=fetch,now=Date.now,pause}){
         await store.put('retryAfter',now()+5*60000);
       }
     }
-    const days=[];
+    const days=[],supplement=await extras;
     for(const date of region.dates){
       const item=entries.get(region.prefix+date);
-      if(!item||item.radius<region.radius)continue;
-      days.push({date,checked:item.checked,events:item.events.map(({headliners,venueId,capacity,...event})=>event),
-        stale:now()-item.checked>=freshness(dayNumber(date)-today)});
+      const additions=supplement.filter(e=>e.date===date);
+      const covered=item?.radius>=region.radius;
+      if(!covered&&!additions.length)continue;
+      const events=covered?item.events.map(({headliners,venueId,capacity,...event})=>event):[];
+      const checked=Math.min(covered?item.checked:Infinity,...additions.map(e=>e.calendarChecked));
+      days.push({date,checked,events:combineShows(events,additions),
+        ...(!covered?{calendarOnly:true}:{}),
+        stale:!!(covered&&now()-item.checked>=freshness(dayNumber(date)-today))||
+          additions.some(e=>now()-e.calendarChecked>=24*hour)});
+    }
+    if(readOnly){
+      // Resolve the closest shows first, even if a wider search filled the cache.
+      const shows=days.flatMap(d=>d.events).filter(e=>miles(region,e)<=region.radius)
+        .sort((a,b)=>miles(region,a)-miles(region,b));
+      return ratings(region,Number(params.get('listeners')),shows);
     }
     return days.length?{days,artistStats:true}:{days};
   }

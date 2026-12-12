@@ -1,4 +1,5 @@
 import {venueSize} from './venue-sizes.mjs';
+import {festivalStyles,festivalMatch} from './festivals.mjs';
 import {indoorVenues} from './indoor-venues.mjs';
 const genres={
  'The 8-Bit Big Band':'Jazz', 'Formidable! Aznavour':'Pop', 'Playing Dead':'Jam',
@@ -11,9 +12,9 @@ const genres={
 export const musicStyles=[...new Set(Object.values(genres))].sort();
 const stylesFor=kind=>[...new Set(indoorVenues.filter(p=>p.kind===kind).flatMap(p=>p.styles))].sort();
 export const climbingStyles=stylesFor('gym');
-export const interestOptions={music:musicStyles,gym:climbingStyles,museum:stylesFor('museum'),games:stylesFor('games')};
+export const interestOptions={music:musicStyles,festival:festivalStyles,gym:climbingStyles,museum:stylesFor('museum'),games:stylesFor('games')};
 export const indoor=p=>Object.hasOwn(interestOptions,p.kind);
-export const emptyTaste={artists:'',music:[],gym:[],museum:[],games:[]};
+export const emptyTaste={artists:'',music:[],festival:[],gym:[],museum:[],games:[]};
 export function readInterests(saved){
   const taste={...emptyTaste};
   if(typeof saved?.artists==='string')taste.artists=saved.artists;
@@ -22,11 +23,16 @@ export function readInterests(saved){
   }
   return taste;
 }
-const normalize=text=>text.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+const normalize=text=>text.toLowerCase().normalize('NFKD').replace(/\p{M}/gu,'')
+  .replace(/['’.]/g,'').replace(/&/g,' and ').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+export const localConcertMiles=15;
+const concertMiles=mi=>Math.max(localConcertMiles,mi);
+const drivePoints=mi=>Math.round(2500/(concertMiles(mi)+50));
+export const maxConcertDrivePoints=drivePoints(0);
 export function concertScore(p,favorite,genreMatch){
-  // A smooth decline keeps the score independent of the user's radius.
-  const miles=p.mi,venue=p.listeners>0?null:venueSize(p);
-  const distancePoints=Number.isFinite(miles)&&miles>=0?Math.round(2500/(miles+50)):25;
+  // Show room size even when the artist's listeners determine popularity.
+  const miles=p.mi,venue=venueSize(p);
+  const distancePoints=Number.isFinite(miles)&&miles>=0?drivePoints(miles):25;
   const popularityPoints=Math.round(p.listeners>0?Math.min(50,10*Math.log10(p.listeners)):venue?50*venue.size/(venue.size+600):25);
   const bonus=favorite?25:genreMatch?10:0;
   return {venue,distancePoints,popularityPoints,bonus,score:Math.min(100,distancePoints+popularityPoints+bonus)};
@@ -36,9 +42,13 @@ export function matchActivity(p,taste){
   const styles=music?[p.genre||genres[p.name]].filter(Boolean):p.styles||(p.kind==='gym'?climbingStyles:[]);
   const chosen=taste[p.kind]||[];
   const artists=music?taste.artists.split(/[,\n]/).map(normalize).filter(Boolean):[];
-  const title=' '+normalize([p.name,...(p.artists||[])].join(' '))+' ';
-  const artist=artists.some(term=>title.includes(' '+term+' '));
+  // Use the actual bill, so a venue or a word in a tour title can't
+  // trigger a favorite bonus. Older listings only have an event title.
+  const lineup=music?[p.lead,...(p.artists||[])].filter(Boolean).map(normalize):[];
+  const artist=artists.some(term=>lineup.length?lineup.some(name=>name===term||name===term+' band'):
+    (' '+normalize(p.name)+' ').includes(' '+term+' '));
   const style=styles.find(x=>chosen.some(g=>normalize(g)===normalize(x)));
+  if(p.kind==='festival')return {...p,styles,match:festivalMatch(p,style),matched:style||''};
   if(music){
     const rating=concertScore(p,artist,style);
     return {...p,styles,rating,match:rating.score,interest:rating.bonus,matched:artist?'Favorite artist':style||''};
@@ -47,6 +57,10 @@ export function matchActivity(p,taste){
   return {...p,styles,match:chosen.length?interest:null,matched:style||'No preference match',interest};
 }
 export function rankInside(rows,by){
+  // Keep short concert drives equal even when breaking best-match ties.
+  const tieMiles=p=>by==='match'&&p.kind==='music'?concertMiles(p.mi):p.mi;
+  const capacity=p=>p.rating?.venue?.size??0;
   return [...rows].sort((a,b)=>Number(!!a.closed)-Number(!!b.closed)||Number(!!a.soldOut)-Number(!!b.soldOut)||
-    (by==='match'?(b.match??-1)-(a.match??-1):by==='date'?(a.date||'z').localeCompare(b.date||'z'):0)||a.mi-b.mi);
+    (by==='match'?(b.match??-1)-(a.match??-1):by==='capacity'?capacity(b)-capacity(a):
+      by==='date'?(a.date||'z').localeCompare(b.date||'z'):0)||tieMiles(a)-tieMiles(b));
 }

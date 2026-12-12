@@ -8,7 +8,7 @@ import listings from './forests.json' with {type:'json'};
 // or venue has the final word on parking, trail access and opening dates.
 export const activities = {
   downhill: 'Downhill skiing', touring: 'Backcountry skiing', bike: 'Mountain biking',
-  pack: 'Hiking', climb: 'Rock climbing', music: 'Concerts', gym: 'Indoor climbing',
+  pack: 'Hiking', climb: 'Rock climbing', music: 'Concerts', festival: 'Festivals & Culture', gym: 'Indoor climbing',
   museum: 'Museums', games: 'Board games'
 };
 export const example = {label:'Hartford, CT', lat:41.7658, lon:-72.6734};
