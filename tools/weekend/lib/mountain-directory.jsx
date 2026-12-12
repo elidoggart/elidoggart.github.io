@@ -20,7 +20,7 @@ function Preview({origin,dates,mountain:p,WeatherCell}){
   const data=useMountainConditions(origin,dates,p);
   return <div className="hill-preview">
     <div className="preview-links">
-      <a href={p.url} target="_blank" rel="noopener noreferrer">{p.slug?'Indy details':p.url.includes('openskimap.org')?'Ski map':'Resort website'} <ArrowUpRight size={12}/></a>
+      <a href={p.url} target="_blank" rel="noopener noreferrer">{p.slug?'Indy details':p.url.startsWith('https://openskimap.org/')?'Ski map':'Resort website'} <ArrowUpRight size={12}/></a>
       {p.statusUrl&&<a href={p.statusUrl} target="_blank" rel="noopener noreferrer">Snow report ↗</a>}
       {data&&<span>{data.estimate?'≈ ':''}{Math.round(data.mi)} mi drive · {duration(data.minutes)}</span>}
     </div>

@@ -7,6 +7,7 @@ import csv
 import json
 import math
 from pathlib import Path
+from urllib.parse import urlsplit
 
 root = Path(__file__).resolve().parents[1]
 
@@ -39,7 +40,9 @@ with (root/'.local/ski-areas.csv').open(encoding='utf-8') as fh:
         key=(region,name)
         url=next((s for s in row['websites'].split(';') if s.startswith('https://')),row['openskimap'])
         item=[name,region,town,lat,lon,url]
-        if key not in areas or not areas[key][-1] or 'openskimap.org' in areas[key][-1]:
+        # Prefer the resort website over an earlier map link for the same hill.
+        previous = areas[key][-1] if key in areas else None
+        if not previous or urlsplit(previous).hostname == 'openskimap.org':
             areas[key]=item
 if len(areas)<400:
     raise ValueError('Check the input format and extent')
