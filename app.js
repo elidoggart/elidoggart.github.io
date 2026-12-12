@@ -83,7 +83,7 @@
   }
 
   function readRoute() {
-    const [requested, ...entries] = location.hash.slice(1).toLowerCase().split('/');
+    const [requested, ...entries] = location.hash.slice(1).replace(/\/pdf\/[^/]+$/, '').toLowerCase().split('/');
     const section = sectionNames.includes(requested) ? requested : 'work';
     return { section, entries: entries.filter(id => triggers.some(button =>
       button.dataset.expand === id && button.closest('[data-view]').dataset.view === section)) };
@@ -232,7 +232,7 @@
   document.addEventListener('visibilitychange', () => { if (document.hidden) reset(); });
 })();
 
-// Without dialog support, resume and photo links still open the original files.
+// Without dialog support, document and photo links still open the original files.
 (() => {
   'use strict';
   const root = document.getElementById('view-passions');
@@ -288,43 +288,68 @@
     };
   }
 
-  const resume = document.querySelector('.resume-view');
-  if (resume && location.protocol !== 'file:') {
-    const download = document.querySelector('.resume-download');
-    const moduleURL = new URL('resume-viewer.mjs',document.baseURI);
+  const base = new URL(document.baseURI);
+  if (/^https?:$/.test(base.protocol)) {
+    const moduleURL = new URL('resume-viewer.mjs?v=2',base);
     const standalone = window.top===window.self;
-    let viewer;
-    resume.setAttribute('aria-haspopup','dialog');
-    resume.removeAttribute('aria-label');
-    const inResume = () => /(?:#|\/)resume$/.test(location.hash);
-    function closeResume() {
-      if (standalone && history.state?.resumeViewer) history.back();
+    const documents = [];
+    let viewer, pending;
+    // Resolve shared links against the actual page. Never fetch an arbitrary
+    // URL supplied in a hash, or intercept downloads and off-site PDFs.
+    const suffix = /(?:#|\/)(resume|pdf\/[^/]+)$/;
+    function closeDocument() {
+      if (standalone && history.state?.pdfViewer) history.back();
       else {
-        if (standalone && inResume()) history.replaceState(history.state,'',location.href.replace(/(?:#|\/)resume$/,''));
+        if (standalone) history.replaceState(history.state,'',location.href.replace(suffix,''));
         viewer?.close();
       }
     }
-    async function showResume() {
+    async function showDocument(doc) {
+      pending=doc;
+      if (!doc) { viewer?.close(); return; }
       try {
-        const {createResumeViewer} = await import(moduleURL.href);
-        if (standalone && !inResume()) return;
-        viewer ??= createResumeViewer({resume, download, closeResume, icon, control, setupFullscreen});
-        viewer.open();
+        const {createPDFViewer} = await import(moduleURL.href);
+        if (pending!==doc) return;
+        viewer ??= createPDFViewer({closeDocument, icon, control, setupFullscreen});
+        viewer.open(doc);
       } catch {
-        if (!standalone || inResume()) location.assign(resume.href);
+        if (pending===doc) location.assign(doc.link.href);
       }
     }
-    resume.addEventListener('click',event=>{
-      if (event.defaultPrevented || event.button!==0 || event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return;
-      event.preventDefault();
-      if (standalone) history.pushState({resumeViewer:true},'',location.hash ? location.hash+'/resume' : '#resume');
-      showResume();
-    });
+    for (const link of document.querySelectorAll('a[href]:not([download])')) {
+      let url;
+      try { url=new URL(link.href,base); } catch { continue; }
+      const resume=link.matches('.resume-view');
+      if (url.origin!==base.origin) continue;
+      const draft=url.protocol==='blob:' && (resume || link.hasAttribute('data-pdf-id'));
+      if (!draft && (!/^https?:$/.test(url.protocol) || !/\.pdf$/i.test(url.pathname))) continue;
+      const key=resume?'resume':'pdf/'+(link.dataset.pdfId || encodeURIComponent(url.pathname+url.search));
+      const filename=resume?document.querySelector('.resume-download').download:
+        link.dataset.pdfFilename || url.pathname.split('/').pop();
+      link.querySelector('.visually-hidden')?.remove();
+      const label=link.textContent.trim();
+      const heading=link.closest('.archive-section')?.querySelector('h4,h5,h6')?.textContent.trim();
+      const title=resume?'Resume':(/^view certificate/i.test(label) && heading) || label || filename;
+      const doc={link,key,filename,title};
+      documents.push(doc);
+      link.setAttribute('aria-haspopup','dialog');
+      if (resume) link.removeAttribute('aria-label');
+      else if (title!==label) link.setAttribute('aria-label',label+' — '+title);
+      link.addEventListener('click',event=>{
+        if (event.defaultPrevented || event.button!==0 || event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return;
+        event.preventDefault();
+        if (standalone) history.pushState({pdfViewer:true},'',(location.hash?location.hash+'/':'#')+key);
+        showDocument(doc);
+      });
+    }
     if (standalone) {
-      const syncResume = () => inResume() ? showResume() : viewer?.close();
-      window.addEventListener('popstate',syncResume);
-      window.addEventListener('hashchange',syncResume);
-      if (inResume()) showResume();
+      function syncDocument() {
+        const key=location.hash.match(suffix)?.[1];
+        showDocument(documents.find(doc=>doc.key===key && !doc.link.closest('[hidden]')));
+      }
+      window.addEventListener('popstate',syncDocument);
+      window.addEventListener('hashchange',syncDocument);
+      syncDocument();
     }
   }
 
