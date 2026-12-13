@@ -3,6 +3,7 @@ import paths from './regional-paths.json' with {type:'json'};
 import indy from './indy.json' with {type:'json'};
 import {reportPaths} from './indy-paths.mjs';
 import status from './open.json' with {type:'json'};
+import {currentStatus} from './terrain.mjs';
 
 export const passSites={
   Epic:'https://www.epicpass.com/regions.aspx',
@@ -124,8 +125,7 @@ export function confirmedResort(p,snapshot=status,now=Date.now()){
   const [path,listedPass]=p.slug||p.regional?[p.reportPath,p.pass]:inventory[p.name]||[];
   const partner=indyByReport.get(path);
   const pass=partner?.pass||passByPath.get(path)||listedPass;
-  const age=now-Date.parse(snapshot.checked);
-  if(!path||!(age>=0&&age<36*3600000))return null;
+  if(!path||!currentStatus(snapshot.checked,now))return null;
   const terrain=snapshot.runs[path],closure=snapshot.closed?.[path];
   const counts=terrain?.runs;
   if(!closure&&!(counts?.[0]>0&&counts[0]<=counts[1]))return null;

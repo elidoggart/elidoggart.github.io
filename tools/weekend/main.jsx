@@ -14,6 +14,7 @@ import {isSki} from './lib/snow.mjs';
 import {indoor,emptyTaste,readInterests,matchActivity,rankInside,localConcertMiles,maxConcertDrivePoints} from './lib/inside.mjs';
 import {useMountainConditions} from './lib/mountain-directory.jsx';
 import {passLabel,passMatches,passSites,statusDate,closureLabel} from './lib/resorts.mjs';
+import {currentStatus} from './lib/terrain.mjs';
 import {SkiBoard} from './lib/ski-board.jsx';
 import {FestivalDetails,FestivalEditor,useFestivals} from './lib/festival-controls.jsx';
 import {readFestivals} from './lib/festivals.mjs';
@@ -512,7 +513,8 @@ function App(){
   const [personal,setPersonal]=useState(readFestivals);
   const inside=board==='inside',skiBoard=board==='ski';
   const festivalOnly=inside&&indoorFilter==='festival';
-  const needsPlaces=results.scope==='festival'&&!festivalOnly||results.scope==='inside'&&!inside;
+  const needsPlaces=results.scope==='festival'&&!festivalOnly||results.scope==='inside'&&!inside||
+    results.scope==='ski'&&!skiBoard;
   const [order,setOrder]=useState('best'),[selection,setSelection]=useState('');
   const [saved,setSaved]=useState(bookmarks),[onlySaved,setOnlySaved]=useState(false);
   const [mobile,setMobile]=useState(matchMedia('(max-width: 900px)').matches),[showMap,setShowMap]=useState(false);
@@ -555,16 +557,16 @@ function App(){
 
       const terrain=inside?undefined:await openResorts();
       if(id!==task.current)return;
-      const rows=festivalOnly?[]:await plan(place,dates,requestedLimit,terrain,{indoorOnly:inside});
+      const rows=festivalOnly?[]:await plan(place,dates,requestedLimit,terrain,{indoorOnly:inside,skiOnly:skiBoard});
       if(id!==task.current)return;
       setResults({origin:place,dates,rows,limit:requestedLimit,terrain,checkedAt:terrain?.checked||statusDate,
-        scope:festivalOnly?'festival':inside?'inside':'all'});
+        scope:festivalOnly?'festival':inside?'inside':skiBoard?'ski':'all'});
       setSelection('');
     }catch(e){if(id===task.current)setError(e.message)}
     finally{if(id===task.current)setBusy(false)}
   }
-  // An indoor search skips outdoor routes, forecasts and resort reports.
-  // Load missing categories only when switching to a broader view.
+  // Direct ski and indoor searches skip unrelated routes and forecasts.
+  // Load missing categories when switching views.
   useEffect(()=>{
     if(needsPlaces)search(results.origin,results.dates,results.limit);
   },[needsPlaces,results]);
@@ -734,7 +736,7 @@ function App(){
       })}
       <Interests taste={taste} onSave={saveTaste}/>
     </nav>}
-    {(skiBoard||skiing)&&<SnowControls WeatherCell={WeatherCell} report={skiBoard} origin={origin} terrain={results.terrain} checkedAt={results.checkedAt} pass={pass} onPick={choosePass}
+    {(skiBoard||skiing)&&<SnowControls WeatherCell={WeatherCell} report={skiBoard} origin={origin} terrain={results.terrain} checkedAt={busy?null:results.checkedAt} pass={pass} onPick={choosePass}
       dates={dates} weatherDates={weatherDates} focus={focus} onFocus={setSkiDate} touring={skiing&&!sports.includes('downhill')}/>}
     {!inside&&!busy&&weatherDates.length<dates.length&&<p className="forecast-status future-dates" role="status">
       Forecasts run through {pretty(through)}. {hasForecastDates?'Only dates with forecasts count toward weather rankings.':'Showing places by driving distance.'}
@@ -742,7 +744,9 @@ function App(){
     </p>}
     {skiBoard?<div className="ski-panel" aria-busy={busy}>
       {busy&&<div className="search-note">Checking routes and forecasts…</div>}
-      {!busy&&<SkiBoard hasForecastDates={hasForecastDates} points={drivePoints} onPoints={setDrivePoints} mode={skiMode} setMode={setSkiMode} key={origin.label} rows={matches} origin={origin} focus={focus} future={future} renderDetails={details}/>}
+      {!busy&&(!currentStatus(results.checkedAt)?
+        <p className="empty" role="status">Current trail and lift reports are unavailable. Browse mountains above for forecasts and resort links, or try Find places again later.</p>:
+        <SkiBoard hasForecastDates={hasForecastDates} points={drivePoints} onPoints={setDrivePoints} mode={skiMode} setMode={setSkiMode} key={origin.label} rows={matches} origin={origin} focus={focus} future={future} renderDetails={details}/>)}
     </div>:noSports?<div className="empty no-sports" role="status">
       Select one or more sports to see nearby places and forecasts.
     </div>:<>

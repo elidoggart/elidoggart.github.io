@@ -60,6 +60,40 @@ test('outdoor selections survive switching to Saved and Indoors, and can be clea
   expect(await kinds()).toHaveLength(5);
 });
 
+test('a published ski report recovers from an expired bundle without a page reload',async({page,request})=>{
+  const base='https://www.elidoggart.com';
+  const file=await request.get('/tools/weekend/open.json');
+  expect(file.ok()).toBeTruthy();
+  const now=Date.parse((await file.json()).checked)+72*3600000;
+  await page.clock.setFixedTime(new Date(now));
+  const routes=[];
+  await page.route('https://router.project-osrm.org/**',route=>{
+    routes.push(new URL(route.request().url()).pathname.split('/').at(-1).split(';'));
+    return route.abort();
+  });
+  let offline=true;
+  await page.route(base+'/**',async route=>{
+    const path=new URL(route.request().url()).pathname;
+    if(path==='/tools/weekend/open.json')return offline?route.abort():route.fulfill({json:{
+      checked:new Date(now).toISOString(),runs:{'vermont/mount-snow':{runs:[7,20]}}
+    }});
+    return route.fulfill({response:await request.get(path)});
+  });
+  await page.goto(base+'/tools/weekend/#ski');
+  await expect(page.locator('.ski-panel')).toContainText('Current trail and lift reports are unavailable');
+  await expect(page.locator('.ski-panel')).not.toContainText('0 open');
+  await expect(page.locator('.directory-link')).toBeVisible();
+  expect(routes).toHaveLength(0);
+  offline=false;
+  await page.getByRole('button',{name:'Find places'}).click();
+  await expect(page.locator('.resort-open')).toHaveCount(1);
+  await expect(page.locator('.resort-open')).toContainText('Mount Snow');
+  await expect(page.locator('td.col-runs')).toContainText('7/20');
+  expect(routes.map(points=>points.length)).toEqual([2]); // Origin and one resort
+  await page.getByRole('button',{name:'Outdoors',exact:true}).click();
+  await expect(page.locator('.result .subtitle').filter({hasText:'Hiking'}).first()).toBeVisible();
+});
+
 test('ski passes only filter downhill results and snow sorting works for both ski sports',async({page})=>{
   const sport=name=>page.getByRole('button',{name,exact:true});
   await page.getByRole('button',{name:'Deselect all'}).click();

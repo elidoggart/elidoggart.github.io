@@ -54,7 +54,7 @@ export function openTerrain(html){
   return entries;
 }
 export async function readTerrain(fromPreview=false,fetcher=fetch){
-  const tables=await Promise.all(Object.entries(regions).map(async ([id,region])=>{
+  const tables=await Promise.allSettled(Object.entries(regions).map(async ([id,region])=>{
     const url='https://www.onthesnow.com/'+region+'/skireport';
     let html;
     if(fromPreview){
@@ -62,7 +62,7 @@ export async function readTerrain(fromPreview=false,fetcher=fetch){
       html=await fs.readFile('.local/'+file+'.html','utf8');
     }
     else{
-      const res=await fetcher(url,{signal:AbortSignal.timeout(8000),headers:{'User-Agent':'EliPortfolioWeekendPreview/0.1 (elidoggart.com)'}});
+      const res=await fetcher(url,{signal:AbortSignal.timeout(8000),headers:{'User-Agent':'EliPortfolioWeekend/1.0 (elidoggart.com)'}});
       if(!res.ok)throw Error('Could not check '+region);
       html=await res.text();
     }
@@ -71,15 +71,21 @@ export async function readTerrain(fromPreview=false,fetcher=fetch){
     return {runs:table,closed:closedTerrain(html)};
   }));
   // Later regional reports supersede the broader national tables.
-  const runs={},closed={};
-  for(const report of tables){
+  const runs={},closed={},missing=[];
+  for(const [i,result] of tables.entries()){
+    if(result.status==='rejected'){
+      missing.push(Object.values(regions)[i]);
+      continue;
+    }
+    const report=result.value;
     for(const path of Object.keys(report.runs))delete closed[path];
     for(const path of Object.keys(report.closed))delete runs[path];
     Object.assign(runs,report.runs);
     Object.assign(closed,report.closed);
   }
+  if(!Object.keys(runs).length&&!Object.keys(closed).length)throw Error('No verified resort statuses received');
   const checked=fromPreview?(await fs.stat('.local/open-NE.html')).mtime.toISOString():new Date().toISOString();
-  return {checked,runs,closed};
+  return {checked,runs,closed,...(missing.length?{missing}:{})};
 }
 
 // The local server refreshes only on a request. Share one outstanding read
@@ -97,8 +103,10 @@ export function terrainReader(snapshot,read=readTerrain){
 }
 async function refresh(){
   const file=new URL('../tools/weekend/lib/open.json',import.meta.url);
-  const {checked,runs,closed}=await readTerrain(process.argv.includes('--from-preview'));
-  await fs.writeFile(file,JSON.stringify({checked,runs,closed},null,1)+'\n');
+  const data=await readTerrain(process.argv.includes('--from-preview'));
+  const {checked,runs,closed}=data;
+  if(data.missing)console.warn('Missing regions:',data.missing.join(', '));
+  await fs.writeFile(file,JSON.stringify(data,null,1)+'\n');
   console.log('Verified',Object.keys(runs).length,'open and',Object.keys(closed).length,'closed resorts at',checked);
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)await refresh();
