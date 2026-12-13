@@ -19,7 +19,7 @@ function providers(t){
     switch(url.hostname){
       case 'localhost':
         calls.resorts.push(url.pathname);
-        return ok({checked:'2030-01-01T00:00:00Z',runs:{}});
+        return ok({checked:new Date().toISOString(),runs:{'vermont/mount-snow':{runs:[2,13]}}});
       case 'geocoding-api.open-meteo.com':
         calls.towns.push(params.get('name'));
         return ok({results:[{name:'Boston',country_code:'US',admin1:'Massachusetts',latitude:42.36,longitude:-71.06}]});
@@ -144,9 +144,10 @@ test('geocoding, resort status and Ticketmaster coalesce simultaneous and overla
   t.mock.timers.enable({apis:['Date'],now:new Date(start+'T09:00:00').getTime()});
   const calls=providers(t);
   const original=globalThis.location;
-  globalThis.location={hostname:'localhost'};
+  globalThis.location={hostname:'www.elidoggart.com'};
   t.after(()=>{if(original===undefined)delete globalThis.location;else globalThis.location=original});
-  await Promise.all([geocode('Boston, MA'),geocode('boston ma'),openResorts(),openResorts()]);
+  const [,,resorts]=await Promise.all([geocode('Boston, MA'),geocode('boston ma'),openResorts(),openResorts()]);
+  assert.deepEqual(resorts.runs['vermont/mount-snow'].runs,[2,13]);
   assert.equal(calls.towns.length,1);
   assert.equal(calls.resorts.length,1);
   const shows=[];

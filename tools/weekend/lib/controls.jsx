@@ -3,6 +3,7 @@ import {CalendarDays,ChevronDown,ChevronLeft,ChevronRight,Check,X,SlidersHorizon
 import {weekends,allowedDates,dateOptions,dateLabel,pretty,isoDay,forecastEnd,plus} from './planner.mjs';
 import {shiftMonths} from './date-window.mjs';
 import {MountainDirectory} from './mountain-directory.jsx';
+import {currentStatus} from './terrain.mjs';
 import {interestOptions,emptyTaste} from './inside.mjs';
 import {activities} from './places.mjs';
 
@@ -139,7 +140,7 @@ export function SnowControls({WeatherCell,report,origin,terrain,checkedAt,pass,o
         </select><ChevronDown size={14}/></span>}
     </label>}
     {report&&<MountainDirectory dates={dates} WeatherCell={WeatherCell} pass={pass} origin={origin} terrain={terrain}/>}
-    {!touring&&<span>{Date.now()-Date.parse(checkedAt)>=36*3600000?'Resort report expired':'Resort status'} · Checked {stamp(checkedAt)}</span>}
+    {!touring&&<span>{checkedAt?<>{!currentStatus(checkedAt)?'Resort report expired':terrain?.missing?'Partial resort report':'Resort status'} · Checked {stamp(checkedAt)}</>:'Checking resort status…'}</span>}
   </div>;
 }
 export function Interests({taste,onSave}){

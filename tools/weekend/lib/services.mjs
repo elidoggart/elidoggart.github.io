@@ -5,6 +5,7 @@ import {festivalsFor} from './festivals.mjs';
 import {concertQuery} from './concert-query.mjs';
 import {isSki,estimatedSnow,snowSource,snowByDay,tourCover} from './snow.mjs';
 import snapshot from './open.json' with {type:'json'};
+import {newerStatus,statusLifetime} from './terrain.mjs';
 import reports from '../reports.json' with {type:'json'};
 import {example} from './places.mjs';
 import {drive, summarize, candidates, isoDay, plus, miles, forecastEnd} from './planner.mjs';
@@ -367,19 +368,30 @@ async function ticketmaster(origin,dates,limit){
 }
 
 export async function openResorts(){
-  if(typeof location==='undefined'||!['127.0.0.1','localhost'].includes(location.hostname))return snapshot;
-  try{
-    const fresh=await cached('resorts:open',()=>getJSON('./open.json',9500));
-    if(fresh?.runs&&Date.parse(fresh.checked)>=Date.parse(snapshot.checked))return fresh;
-  }catch{ /* The dated offline copy still has its original expiry. */ }
-  return snapshot;
+  if(typeof location==='undefined')return snapshot;
+  const key='resorts:open';
+  return exclusive(key,async()=>{
+    await readMany([key]);
+    const saved=peek(key);
+    if(saved&&newerStatus(snapshot,saved)===saved)return saved;
+    try{
+      const fresh=await getJSON('./open.json',9500);
+      if(newerStatus(snapshot,fresh)===fresh){
+        const remaining=Date.parse(fresh.checked)+statusLifetime-Date.now();
+        await remember([[key,fresh]],Math.min(eightHours,remaining));
+        return fresh;
+      }
+    }catch{ /* The dated offline copy still has its original expiry. */ }
+    return snapshot;
+  });
 }
 
-export async function plan(origin,dates,limit,terrain=snapshot,{indoorOnly=false}={}) {
+export async function plan(origin,dates,limit,terrain=snapshot,{indoorOnly=false,skiOnly=false}={}) {
   const today=isoDay();
-  const shows=await ticketmaster(origin,dates,limit);
+  const shows=skiOnly?[]:await ticketmaster(origin,dates,limit);
   const places=candidates(origin,dates,limit,today,shows,terrain);
-  return conditions(origin,dates,indoorOnly?places.filter(indoor):places,{deferClosed:true,limit});
+  const selected=skiOnly?places.filter(p=>p.kind==='downhill'):indoorOnly?places.filter(indoor):places;
+  return conditions(origin,dates,selected,{deferClosed:true,limit});
 }
 
 // Closed mountains still need routes for the drive limit. Load their

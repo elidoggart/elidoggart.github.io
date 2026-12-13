@@ -37,6 +37,7 @@ if(browserTest){
  }
 }
 await fs.cp(path.join(root,'tools'),path.join(output,'tools'),{recursive:true,filter:source=>!['tests','components','lib','main.jsx','README.md'].includes(path.basename(source))});
+await fs.copyFile(path.join(root,'tools/weekend/lib/open.json'),path.join(output,'tools/weekend/open.json'));
 await fs.writeFile(path.join(output,'content/portfolio.json'),raw);
 
 await copyResumeViewer(root,output);

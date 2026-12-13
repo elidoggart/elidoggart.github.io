@@ -1,5 +1,4 @@
-// Manual refresh for the static preview. Read public, rendered snow tables.
-// No logins, background jobs, private data feeds or browser-side page scraping.
+// Read public, rendered snow tables during publication or a manual refresh.
 import fs from 'node:fs/promises';
 import {pathToFileURL} from 'node:url';
 import {reports,recentReport} from '../tools/weekend/lib/snow.mjs';
@@ -51,10 +50,10 @@ export function extract(name,body,now=Date.now()){
   if(recentReport(snow,now))return snow;
 }
 
-async function refresh(){
+export async function readReports(launchOptions={}){
   process.env.TZ='America/New_York';
   const {chromium}=await import('@playwright/test');
-  const browser=await chromium.launch();
+  const browser=await chromium.launch(launchOptions);
   const results={};
   const queue=['Bolton Valley','Sugarbush','Killington','Sunday River','Stowe','Hunter Mountain','Mount Snow','Okemo Mountain','Mount Sunapee'];
   try{
@@ -86,7 +85,7 @@ async function refresh(){
     await Promise.all([check(),check(),check()]);
   }finally{await browser.close()}
   if(!Object.keys(results).length)throw Error('No fresh reports received. Existing snapshot untouched.');
-  const sorted=Object.fromEntries(Object.entries(results).sort(([a],[b])=>a.localeCompare(b)));
-  await fs.writeFile(output,JSON.stringify(sorted,null,2)+'\n');
+  return Object.fromEntries(Object.entries(results).sort(([a],[b])=>a.localeCompare(b)));
 }
-if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)await refresh();
+if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)
+  await fs.writeFile(output,JSON.stringify(await readReports(),null,2)+'\n');
