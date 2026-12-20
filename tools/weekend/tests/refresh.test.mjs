@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readTerrain} from '../../../scripts/weekend-lifts.mjs';
+import {readTerrain,terrainReader} from '../../../scripts/weekend-lifts.mjs';
 import {refreshSkiData} from '../../../scripts/weekend-refresh.mjs';
 import {newerStatus,statusLifetime,currentStatus} from '../lib/terrain.mjs';
 import snapshot from '../lib/open.json' with {type:'json'};
@@ -38,8 +38,76 @@ test('outages preserve measurement times and an empty or future report cannot di
 
 test('one unavailable region leaves verified areas visible, but a total outage cannot advance the clock',async()=>{
   const html='<h2>Closed</h2><table><tr><td><a href="/vermont/mount-snow/skireport">Snow</a></td></tr></table>';
-  const data=await readTerrain(false,async url=>({ok:!url.includes('/colorado/'),text:async()=>html}));
+  const data=await readTerrain(false,async url=>({ok:!url.includes('/colorado/'),text:async()=>html}),async()=>{});
   assert.deepEqual(data.missing,['colorado']);
   assert.deepEqual(Object.keys(data.closed),['vermont/mount-snow']);
-  await assert.rejects(readTerrain(false,async()=>({ok:false})),/No verified/);
+  await assert.rejects(readTerrain(false,async()=>({ok:false}),async()=>{}),/No verified/);
+});
+
+test('region requests finish reading before the two second pause, including after a failed request',async()=>{
+  const events=[];
+  const fetcher=async url=>{
+    events.push('start');
+    if(url.includes('/colorado/'))throw Error('timeout');
+    return {ok:true,text:async()=>{
+      events.push('read');
+      return '<h2>Closed</h2><table><tr><td><a href="/vermont/stowe/skireport">Area</a></td></tr></table>';
+    }};
+  };
+  const result=await readTerrain(false,fetcher,async ms=>{events.push(ms)});
+  assert.deepEqual(result.missing,['colorado']);
+  const expected=[];
+  for(let i=0;i<10;i++){
+    if(i)expected.push(2000);
+    expected.push('start');
+    if(i!==3)expected.push('read');
+  }
+  assert.deepEqual(events,expected);
+});
+
+test('a rate limit stops the batch and later deployments honor Retry-After without extending the report',async t=>{
+  t.mock.timers.enable({apis:['Date'],now});
+  const fetcher=t.mock.fn(async url=>url.includes('/united-states/')?
+    new Response('<h2>Closed</h2><table><tr><td><a href="/vermont/stowe/skireport">Area</a></td></tr></table>'):
+    new Response('',{status:429,headers:{'Retry-After':String(40*3600)}}));
+  const terrain=()=>readTerrain(false,fetcher,async()=>{});
+  const warnings=[];
+  const options={scheduled:true,previous,terrain,snow:async()=>({}),warn:m=>warnings.push(m)};
+  const {status}=await refreshSkiData(options);
+  assert.equal(fetcher.mock.callCount(),2);
+  assert.match(warnings[0],/429/);
+  assert.deepEqual(status,{...last,retryAt:now+40*hour});
+  const replay={...options,previous:async file=>file==='open.json'?status:{}};
+  t.mock.timers.tick(37*hour);
+  const paused=await refreshSkiData(replay);
+  assert.deepEqual(paused.status,status);
+  assert.equal(currentStatus(paused.status.checked),false);
+  assert.equal(fetcher.mock.callCount(),2);
+  t.mock.timers.tick(3*hour);
+  const fresh={...last,checked:new Date(Date.now()).toISOString()};
+  assert.deepEqual((await refreshSkiData({...replay,terrain:async()=>fresh})).status,fresh);
+});
+
+test('a missing or invalid Retry-After pauses for eight hours and a longer HTTP date takes precedence',async t=>{
+  t.mock.timers.enable({apis:['Date'],now});
+  const later=Math.ceil((now+12*hour)/1000)*1000;
+  for(const [value,until] of [[null,now+8*hour],['bad date',now+8*hour],['3',now+8*hour],[new Date(later).toUTCString(),later]]){
+    const fetcher=t.mock.fn(async()=>new Response('',{status:429,headers:value?{'Retry-After':value}:{}}));
+    await assert.rejects(readTerrain(false,fetcher,async()=>{}),{retryAt:until});
+    assert.equal(fetcher.mock.callCount(),1);
+  }
+});
+
+test('local preview requests also wait through a service pause',async t=>{
+  t.mock.timers.enable({apis:['Date'],now});
+  const stale={...last,checked:ago(10)};
+  const fetcher=t.mock.fn(async()=>new Response('',{status:503,headers:{'Retry-After':'43200'}}));
+  const read=terrainReader(stale,()=>readTerrain(false,fetcher,async()=>{}));
+  assert.equal(await read(),stale);
+  t.mock.timers.tick(12*hour-1);
+  assert.equal(await read(),stale);
+  assert.equal(fetcher.mock.callCount(),1);
+  t.mock.timers.tick(1);
+  assert.equal(await read(),stale);
+  assert.equal(fetcher.mock.callCount(),2);
 });

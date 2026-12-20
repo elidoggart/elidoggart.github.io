@@ -23,10 +23,23 @@ export async function refreshSkiData({previous=published,terrain=readTerrain,sno
   const [last,totals]=await Promise.all(['open.json','reports.json'].map(file=>optional(()=>previous(file))));
   let status=newerStatus(snapshot,last);
   const refresh=scheduled||status!==last||Date.now()-Date.parse(status.checked)>=8*3600000;
-  if(refresh){
-    const next=await optional(terrain);
-    if(next?.missing)warn('::warning::Missing ski regions: '+next.missing.join(', '));
-    status=newerStatus(status,next);
+  // The next Pages build starts in a clean checkout. Carry a provider
+  // cooldown in open.json, independently of the report's measurement time.
+  let retryAt=last?.retryAt;
+  if(refresh&&!(retryAt>Date.now())){
+    try{
+      const next=await terrain();
+      if(next?.missing)warn('::warning::Missing ski regions: '+next.missing.join(', '));
+      status=newerStatus(status,next);
+    }catch(error){
+      retryAt=error.retryAt;
+      warn('::warning::Ski report: '+error.message);
+    }
+  }
+  if(retryAt>Date.now()){
+    // Even an expired report must retain its original date during a pause.
+    if(last?.runs&&Date.parse(last.checked)>Date.parse(status.checked)&&Date.parse(last.checked)<=Date.now())status=last;
+    status={...status,retryAt};
   }
   // Use the dates on the individual resorts' snow tables, independently
   // of the regional trail and lift counts.
@@ -45,7 +58,9 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   const scheduled=process.env.GITHUB_EVENT_NAME==='schedule';
   const {status,readings}=await refreshSkiData({scheduled});
   if(!currentStatus(status.checked)){
-    if(scheduled)throw Error('No current ski report. Keeping the previous Pages deployment.');
+    // Publish an explicit cooldown so later builds respect Retry-After.
+    // The planner still hides all expired readings.
+    if(scheduled&&!(status.retryAt>Date.now()))throw Error('No current ski report. Keeping the previous Pages deployment.');
     console.warn('::warning::Resort status unavailable. The mountain directory remains available.');
   }
   const dir=new URL('../tools/weekend/',import.meta.url);

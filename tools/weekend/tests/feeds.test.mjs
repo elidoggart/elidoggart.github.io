@@ -167,7 +167,7 @@ test('a regional closure overrides a national open report and vice versa',async(
     '<tr><td><a href="/vermont/'+slug+'/skireport">Area</a></td><td>2/8</td></tr></table>';
   const result=await readTerrain(false,async url=>({ok:true,text:async()=>url.includes('united-states')?
     section('Open','stowe')+section('Closed','mount-snow'):url.includes('new-england')?
-    section('Closed','stowe')+section('Open','mount-snow'):'<h2>Closed</h2><table></table>'}));
+    section('Closed','stowe')+section('Open','mount-snow'):'<h2>Closed</h2><table></table>'}),async()=>{});
   assert.deepEqual(Object.keys(result.closed),['vermont/stowe']);
   assert.deepEqual(Object.keys(result.runs),['vermont/mount-snow']);
 });
@@ -208,4 +208,25 @@ test('on-demand refresh shares a request, keeps dated fallback and retries later
   const result=await Promise.all([read(now+9*3600000),read(now+9*3600000)]);
   assert.deepEqual(result,[after,after]);
   assert.equal(calls,2);
+});
+
+test('grouped resort tables separate closures, skip ambiguous rows and never turn seven days into 72h',()=>{
+  const group=name=>'<tr><th scope="rowgroup" colSpan="7"><span></span>'+name+'<span>2</span></th></tr>';
+  const row=(slug,runs,info='')=>'<tr><td><a href="/vermont/'+slug+'/skireport">'+slug+'</a><div>'+info+'</div></td>'+
+    '<td></td><td><div><span>0&quot;</span></div></td><td>12&quot;</td><td>8–20&quot;</td><td>5 / 12</td><td>'+runs+'</td></tr>';
+  const html='<h2>Resorts in Vermont</h2><table><thead><tr>'+
+    ['Resort','Pass','Last 3 days','Next 7 days','Snow depth','Lifts','Runs'].map(label=>
+      '<th aria-sort="none"><button>'+label+'<svg><title>Sort</title></svg></button></th>').join('')+
+    '</tr></thead><tbody>'+group('Open')+row('stowe','16 / 126')+
+    '<tr><td colspan="7">Base 8–20&quot; Lifts 5 / 12 Runs 16 / 126</td></tr>'+
+    row('unknown','– / 18')+row('zero','0 / 18')+row('invalid','19 / 18')+
+    group('Weekends only')+row('weekends','1 / 18')+
+    group('Temporarily closed')+row('pico','1 / 10')+
+    group('Closed')+row('bromley','– / 18','Opens Dec 26 <span>· Indy Pass</span>')+
+    group('No report yet')+row('missing','– / 12')+'</tbody></table>';
+  assert.deepEqual(openTerrain(html),{'vermont/stowe':{runs:[16,126],lifts:[5,12],past:0,next:null,base:'8-20'}});
+  assert.deepEqual(closedTerrain(html),{
+    'vermont/pico':{reason:'Temporarily closed',projected:null},
+    'vermont/bromley':{reason:'Closed',projected:'Dec 26'}
+  });
 });
