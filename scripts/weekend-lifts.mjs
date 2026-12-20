@@ -71,10 +71,12 @@ function rateLimit(res){
   return Object.assign(Error('OnTheSnow HTTP '+res.status+'; pausing until '+new Date(retryAt).toISOString()),{retryAt});
 }
 
-export async function readTerrain(fromPreview=false,fetcher=fetch,wait=sleep){
-  const runs={},closed={},missing=[];
+export async function readTerrain(fromPreview=false,fetcher=fetch,wait=sleep,partial){
+  const runs={...partial?.runs},closed={...partial?.closed},missing=[];
+  const failures=[];
   let started=false;
   for(const [id,region] of Object.entries(regions)){
+    if(partial&&!partial.missing.includes(region))continue;
     let html;
     try{
       if(fromPreview){
@@ -84,11 +86,12 @@ export async function readTerrain(fromPreview=false,fetcher=fetch,wait=sleep){
         if(started)await wait(2000);
         started=true;
         const url='https://www.onthesnow.com/'+region+'/skireport';
-        const res=await fetcher(url,{signal:AbortSignal.timeout(8000),headers:{'User-Agent':'EliPortfolioWeekend/1.0 (elidoggart.com)'}});
+        // The national table is several times larger than most regions.
+        const res=await fetcher(url,{signal:AbortSignal.timeout(id==='USA'?30000:8000),headers:{'User-Agent':'EliPortfolioWeekend/1.0 (elidoggart.com)'}});
         if(!res.ok){
           await res.body?.cancel().catch(()=>{});
           if(res.status===429||res.status===503)throw rateLimit(res);
-          throw Error('HTTP '+res.status);
+          throw Object.assign(Error('HTTP error'),{status:res.status});
         }
         html=await res.text();
       }
@@ -97,12 +100,22 @@ export async function readTerrain(fromPreview=false,fetcher=fetch,wait=sleep){
       // instead of publishing an incomplete batch with a new timestamp.
       if(error.retryAt)throw error;
       missing.push(region);
+      failures.push(region+' ('+(error.status?'HTTP '+error.status:error.name)+')');
       continue;
     }
     const report=parseTerrain(html);
     if(!Object.keys(report.runs).length&&!Object.keys(report.closed).length){
       missing.push(region);
+      failures.push(region+' (no verified rows)');
       continue;
+    }
+    // When filling a gap, a national report cannot override a more
+    // specific result already provided by a regional page.
+    if(partial&&id==='USA'){
+      for(const path of [...Object.keys(runs),...Object.keys(closed)]){
+        delete report.runs[path];
+        delete report.closed[path];
+      }
     }
     // Later regional reports supersede the broader national tables.
     for(const path of Object.keys(report.runs))delete closed[path];
@@ -110,9 +123,9 @@ export async function readTerrain(fromPreview=false,fetcher=fetch,wait=sleep){
     Object.assign(runs,report.runs);
     Object.assign(closed,report.closed);
   }
-  if(!Object.keys(runs).length&&!Object.keys(closed).length)throw Error('No verified resort statuses received');
-  const checked=fromPreview?(await fs.stat('.local/open-NE.html')).mtime.toISOString():new Date().toISOString();
-  return {checked,runs,closed,...(missing.length?{missing}:{})};
+  if(!Object.keys(runs).length&&!Object.keys(closed).length)throw Error('No verified resort statuses received. '+failures.join(', '));
+  const checked=partial?.checked??(fromPreview?(await fs.stat('.local/open-NE.html')).mtime.toISOString():new Date().toISOString());
+  return {checked,runs,closed,...(missing.length?{missing,failures,...(partial?{retried:true}:{})}:{})};
 }
 
 // The local server refreshes only on a request. Share one outstanding read

@@ -15,21 +15,25 @@ async function published(file){
   return res.json();
 }
 
-export async function refreshSkiData({previous=published,terrain=readTerrain,snow=()=>readReports({channel:'chrome'}),
+export async function refreshSkiData({previous=published,terrain=partial=>readTerrain(false,fetch,undefined,partial),snow=()=>readReports({channel:'chrome'}),
   scheduled=false,warn=console.warn}={}){
   async function optional(read){
     try{return await read()}catch(error){warn('::warning::Ski report: '+error.message)}
   }
   const [last,totals]=await Promise.all(['open.json','reports.json'].map(file=>optional(()=>previous(file))));
   let status=newerStatus(snapshot,last);
-  const refresh=scheduled||status!==last||Date.now()-Date.parse(status.checked)>=8*3600000;
+  const age=Date.now()-Date.parse(status.checked);
+  const refresh=scheduled||status!==last||age>=8*3600000;
+  // At most one later build may fill gaps in a recent report. Do not
+  // request the successful regions or the individual snow reports again.
+  const repair=!refresh&&status.missing?.length&&!status.retried&&age>=5*60000;
   // The next Pages build starts in a clean checkout. Carry a provider
   // cooldown in open.json, independently of the report's measurement time.
   let retryAt=last?.retryAt;
-  if(refresh&&!(retryAt>Date.now())){
+  if((refresh||repair)&&!(retryAt>Date.now())){
     try{
-      const next=await terrain();
-      if(next?.missing)warn('::warning::Missing ski regions: '+next.missing.join(', '));
+      const next=await terrain(repair?status:undefined);
+      if(next?.missing)warn('::warning::Missing ski regions: '+(next.failures||next.missing).join(', '));
       status=newerStatus(status,next);
     }catch(error){
       retryAt=error.retryAt;
