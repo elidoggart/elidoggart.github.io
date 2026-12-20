@@ -111,3 +111,40 @@ test('local preview requests also wait through a service pause',async t=>{
   assert.equal(await read(),stale);
   assert.equal(fetcher.mock.callCount(),2);
 });
+
+test('a later build fills only the missing national page and preserves the regional results and dates',async t=>{
+  t.mock.timers.enable({apis:['Date'],now});
+  const partial={...last,missing:['united-states'],closed:{'vermont/stowe':{reason:'Closed',projected:null}}};
+  const fetcher=t.mock.fn(async()=>new Response('<h2>Closed</h2><table>'+
+    '<tr><td><a href="/vermont/mount-snow/skireport">Snow</a></td></tr>'+
+    '<tr><td><a href="/utah/alta/skireport">Alta</a></td></tr></table>'));
+  const snow=t.mock.fn(async()=>({}));
+  const {status}=await refreshSkiData({previous:async file=>file==='open.json'?partial:totals,snow,
+    terrain:report=>readTerrain(false,fetcher,async()=>{},report)});
+  assert.equal(fetcher.mock.callCount(),1);
+  assert.equal(fetcher.mock.calls[0].arguments[0],'https://www.onthesnow.com/united-states/skireport');
+  assert.equal(snow.mock.callCount(),0);
+  assert.equal(status.checked,partial.checked);
+  assert.equal(status.missing,undefined);
+  assert.deepEqual(status.runs,partial.runs);
+  assert.deepEqual(Object.keys(status.closed),['vermont/stowe','utah/alta']);
+  assert.equal(newerStatus(status,partial),status);
+  assert.equal(newerStatus(partial,status),status);
+});
+
+test('a failed gap fill is attempted only once, after a delay, and never during a cooldown',async t=>{
+  t.mock.timers.enable({apis:['Date'],now});
+  const fetcher=t.mock.fn(async()=>new Response('',{status:502}));
+  const warnings=[];
+  const run=report=>refreshSkiData({previous:async file=>file==='open.json'?report:totals,
+    terrain:partial=>readTerrain(false,fetcher,async()=>{},partial),snow:async()=>({}),warn:w=>warnings.push(w)});
+  const partial={...last,missing:['colorado']};
+  await run({...partial,checked:ago(0)});
+  await run({...partial,retryAt:now+hour});
+  assert.equal(fetcher.mock.callCount(),0);
+  const {status}=await run(partial);
+  assert.equal(status.checked,partial.checked);
+  assert.match(warnings[0],/colorado \(HTTP 502\)/);
+  await run(status);
+  assert.equal(fetcher.mock.callCount(),1);
+});

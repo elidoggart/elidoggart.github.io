@@ -9,6 +9,11 @@ export function currentStatus(checked,now=Date.now()){
 export function newerStatus(previous,candidate,now=Date.now()){
   if(!currentStatus(candidate?.checked,now)||!candidate.runs||
     !(Object.keys(candidate.runs).length||Object.keys(candidate.closed||{}).length))return previous;
-  return currentStatus(previous?.checked,now)&&Date.parse(previous.checked)>Date.parse(candidate.checked)
-    ?previous:candidate;
+  if(currentStatus(previous?.checked,now)){
+    if(Date.parse(previous.checked)>Date.parse(candidate.checked))return previous;
+    // A gap fill keeps the original timestamp. Prefer the more complete
+    // copy when a browser still has the partial report in its cache.
+    if(previous.checked===candidate.checked&&(previous.missing?.length||0)<(candidate.missing?.length||0))return previous;
+  }
+  return candidate;
 }

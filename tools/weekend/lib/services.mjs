@@ -376,7 +376,7 @@ export async function openResorts(){
     if(saved&&newerStatus(snapshot,saved)===saved)return saved;
     try{
       // Only the local server might need to fetch ten regions in sequence.
-      const fresh=await getJSON('./open.json',preview?105000:9500);
+      const fresh=await getJSON('./open.json',preview?125000:9500);
       if(newerStatus(snapshot,fresh)===fresh){
         const remaining=Date.parse(fresh.checked)+statusLifetime-Date.now();
         await remember([[key,fresh]],Math.min(eightHours,remaining));
