@@ -208,6 +208,54 @@
   renderRoute({ initial: true });
 })();
 
+// A card tap lands on Work. Consume the marker so refreshes and shared
+// section links behave like ordinary portfolio visits.
+(() => {
+  if (window.top !== window.self) return;
+  const url = new URL(location.href);
+  if (url.searchParams.get('nfc') !== '1') return;
+  url.searchParams.delete('nfc');
+  if (/^https?:$/.test(url.protocol)) history.replaceState(history.state, '', url);
+  if (url.hash) return;
+
+  const dialog = document.createElement('dialog');
+  if (!dialog.showModal) {
+    location.hash = 'contact';
+    return;
+  }
+  dialog.className = 'nfc-contact';
+  dialog.setAttribute('aria-labelledby', 'nfc-name');
+
+  // Copy the published card before the gallery makes its portrait a link.
+  const card = document.querySelector('.contact-card-download').cloneNode(true);
+  const name = card.querySelector('strong');
+  name.id = 'nfc-name';
+  name.tabIndex = -1;
+  name.autofocus = true;
+  card.querySelector('img').loading = 'eager';
+  // The portfolio button below replaces the link back to this same page.
+  card.querySelector('a[href^="https:"]')?.remove();
+  const save = card.querySelector('.contact-card-action');
+  // Let the phone handle the vCard directly, including the iOS contact preview.
+  save.removeAttribute('download');
+  save.innerHTML = '<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="9" cy="7" r="4"/><path d="M2 21v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2m3-14v6m-3-3h6"/></svg> Save contact';
+  const browse = document.createElement('button');
+  browse.type = 'button';
+  browse.className = 'nfc-browse';
+  browse.innerHTML = 'View portfolio <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg>';
+  card.append(browse);
+  dialog.append(card);
+  document.body.append(dialog);
+  dialog.addEventListener('click', event => {
+    if (event.target === dialog || save.contains(event.target) || browse.contains(event.target)) dialog.close();
+  });
+  dialog.addEventListener('close', () => {
+    dialog.remove();
+    document.getElementById('heading-work').focus({preventScroll:true});
+  });
+  dialog.showModal();
+})();
+
 // The arcade is a separate page: no game code or audio loads on the portfolio.
 (() => {
   if (window.top !== window.self) return;

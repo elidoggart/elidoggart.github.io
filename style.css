@@ -54,8 +54,8 @@ footer { padding:28px 0 }
 }
 .skip:focus { transform:none }
 :focus-visible { outline:2px solid var(--crimson); outline-offset:4px }
-/* Section titles receive focus for reading order, but are not interactive. */
-.section-heading > h2[tabindex="-1"]:focus { outline:none }
+/* Titles receive focus for reading order, but are not interactive. */
+.section-heading > h2[tabindex="-1"]:focus, #nfc-name:focus { outline:none }
 :where(main, .entry-details):focus-visible { outline-offset:2px }
 figure > a { display:block }
 figure > a:focus-visible { outline-width:3px }
@@ -238,6 +238,36 @@ nav a[aria-current] { color:var(--crimson); text-decoration:underline; text-unde
 }
 .contact-card-action:hover { background:#79000e; color:#fff }
 .contact-card-action:focus-visible { outline-offset:-5px; outline-color:#fff }
+
+/* Contact card opened by the NFC link */
+html:has(.nfc-contact[open]) { overflow:hidden; overscroll-behavior:none }
+.nfc-contact {
+  width:372px; max-width:calc(100% - 32px); max-height:calc(100% - 32px);
+  padding:0; border:0; border-radius:12px;
+  box-shadow:0 14px 48px #0003; color:var(--ink); background:var(--paper);
+}
+.nfc-contact::backdrop { background:rgb(15 12 12 / 42%); -webkit-backdrop-filter:blur(2px); backdrop-filter:blur(2px) }
+.nfc-contact .contact-card-download { width:100%; border:0; padding:24px 22px 6px }
+.nfc-contact .contact-card-preview { padding:0 0 20px; gap:18px }
+.nfc-contact .contact-card-preview img { width:clamp(68px,21vw,84px); height:auto }
+.nfc-contact .contact-card-info { gap:0; color:#444; font-size:15px }
+.nfc-contact .contact-card-info strong { font-size:24px; line-height:1.2 }
+.nfc-contact .contact-card-action { border-radius:6px }
+.nfc-browse {
+  width:100%; padding:12px; min-height:48px; display:flex; justify-content:center;
+  align-items:center; gap:6px; border:0; background:transparent; cursor:pointer; font-size:15px;
+}
+.nfc-browse:focus-visible { outline-offset:-4px }
+@media (max-width:360px) {
+  .nfc-contact .contact-card-download { padding:20px 16px 4px }
+  .nfc-contact .contact-card-preview { gap:12px }
+  .nfc-contact .contact-card-info { font-size:14px }
+}
+@media (max-height:290px) {
+  .nfc-contact .contact-card-download { padding-block:12px 2px }
+  .nfc-contact .contact-card-preview { padding-bottom:12px }
+}
+
 .contact-upload { max-width:520px; margin-top:36px; padding:24px; display:grid; grid-template-columns:minmax(0,1fr); gap:10px }
 .contact-upload h3 { font-size:23px }
 .contact-upload p { font-size:15px; color:#555; margin-top:8px }
